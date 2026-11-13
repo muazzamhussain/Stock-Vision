@@ -1,12 +1,11 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { CommandDialog, CommandEmpty, CommandInput, CommandList } from "@/components/ui/command"
+import { CommandDialog, CommandInput, CommandList } from "@/components/ui/command"
 import {Button} from "@/components/ui/button";
 import {Loader2,  TrendingUp} from "lucide-react";
 import Link from "next/link";
 import {searchStocks} from "@/lib/actions/finnhub.actions";
-import {useDebounce} from "@/hooks/useDebounce";
 
 export default function SearchCommand({ renderAs = 'button', label = 'Add stock', initialStocks }: SearchCommandProps) {
   const [open, setOpen] = useState(false)
@@ -28,25 +27,32 @@ export default function SearchCommand({ renderAs = 'button', label = 'Add stock'
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [])
 
-  const handleSearch = async () => {
-    if(!isSearchMode) return setStocks(initialStocks);
-
-    setLoading(true)
-    try {
-        const results = await searchStocks(searchTerm.trim());
-        setStocks(results);
-    } catch {
-      setStocks([])
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const debouncedSearch = useDebounce(handleSearch, 300);
-
   useEffect(() => {
-    debouncedSearch();
-  }, [searchTerm]);
+    const query = searchTerm.trim();
+    if (!query) {
+      setStocks(initialStocks);
+      setLoading(false);
+      return;
+    }
+
+    let active = true;
+    setLoading(true);
+    const timeout = setTimeout(async () => {
+      try {
+        const results = await searchStocks(query);
+        if (active) setStocks(results);
+      } catch {
+        if (active) setStocks([]);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }, 250);
+
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+    };
+  }, [searchTerm, initialStocks]);
 
   const handleSelectStock = () => {
     setOpen(false);
@@ -68,11 +74,13 @@ export default function SearchCommand({ renderAs = 'button', label = 'Add stock'
       <CommandDialog open={open} onOpenChange={setOpen} className="search-dialog">
         <div className="search-field">
           <CommandInput value={searchTerm} onValueChange={setSearchTerm} placeholder="Search stocks..." className="search-input" />
-          {loading && <Loader2 className="search-loader" />}
+          {loading && <Loader2 className="search-loader" aria-hidden="true" />}
         </div>
         <CommandList className="search-list scrollbar-thin scrollbar-thumb-slate-400 scrollbar-track-slate-800 scroll scrollbar-hide">
           {loading ? (
-              <CommandEmpty className="search-list-empty">Loading stocks...</CommandEmpty>
+              <div className="search-list-empty" role="status" aria-live="polite">
+                Searching stocks...
+              </div>
           ) : displayStocks?.length === 0 ? (
               <div className="search-list-indicator">
                 {isSearchMode ? 'No results found' : 'No stocks available'}
@@ -83,10 +91,11 @@ export default function SearchCommand({ renderAs = 'button', label = 'Add stock'
                 {isSearchMode ? 'Search results' : 'Popular stocks'}
                 {` `}({displayStocks?.length || 0})
               </div>
-              {displayStocks?.map((stock, i) => (
+              {displayStocks?.map((stock) => (
                   <li key={stock.symbol} className="search-item">
                     <Link
                         href={`/stocks/${stock.symbol}`}
+                        prefetch={false}
                         onClick={handleSelectStock}
                         className="search-item-link"
                     >
