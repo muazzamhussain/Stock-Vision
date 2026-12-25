@@ -1,11 +1,13 @@
 "use server";
 
 import { connectToDatabase } from "@/database/mongoose";
-import { PriceAlert } from "@/database/models/priceAlert.model";
+import PriceAlertModel from "@/database/models/priceAlert.model";
+import type { PriceAlert } from "@/database/models/priceAlert.model";
 import { auth } from "@/lib/better-auth/auth";
 import { headers } from "next/headers";
 import { inngest } from "@/lib/inngest/client";
-import {revalidatePath} from "next/cache";
+import { revalidatePath } from "next/cache";
+import { Types } from "mongoose";
 
 async function getCurrentUser() {
   const session = await auth?.api.getSession({ headers: await headers() });
@@ -38,7 +40,7 @@ export const createAlert = async (
   try {
     await connectToDatabase();
 
-    const alert = await PriceAlert.create({
+    const alert = await PriceAlertModel.create({
       userId: user.id,
       symbol: normalizedSymbol,
       company: normalizedCompany,
@@ -62,7 +64,7 @@ export const deleteAlert = async (alertId: string) => {
 
   try {
     await connectToDatabase();
-    const result = await PriceAlert.deleteOne({
+    const result = await PriceAlertModel.deleteOne({
       _id: alertId,
       userId: user.id,
     });
@@ -89,7 +91,7 @@ export const getUserAlerts = async () => {
 
   try {
     await connectToDatabase();
-    const alerts = await PriceAlert.find({ userId: user.id })
+    const alerts = await PriceAlertModel.find({ userId: user.id })
       .sort({ createdAt: -1 })
       .lean();
 
@@ -103,7 +105,7 @@ export const getUserAlerts = async () => {
 export const markAlertTriggered = async (alertId: string) => {
   try {
     await connectToDatabase();
-    const result = await PriceAlert.updateOne(
+    const result = await PriceAlertModel.updateOne(
       { _id: alertId },
       { $set: { isTriggered: true } },
     );
@@ -115,12 +117,35 @@ export const markAlertTriggered = async (alertId: string) => {
   }
 };
 
-export const getUntriggeredAlerts = async () => {
+
+export const getUntriggeredAlerts = async (): Promise<PriceAlert[]> => {
   try {
     await connectToDatabase();
-    const alerts = await PriceAlert.find({ isTriggered: false }).lean();
 
-    return alerts;
+    const alerts = await PriceAlertModel.find({
+      isTriggered: false,
+    })
+      .lean<{
+        _id: Types.ObjectId;
+        userId: string;
+        symbol: string;
+        company: string;
+        targetPrice: number;
+        condition: "above" | "below";
+        isTriggered: boolean;
+        createdAt: Date;
+      }[]>();
+
+    return alerts.map((alert) => ({
+      _id: alert._id.toString(),
+      userId: alert.userId,
+      symbol: alert.symbol,
+      company: alert.company,
+      targetPrice: alert.targetPrice,
+      condition: alert.condition,
+      isTriggered: alert.isTriggered,
+      createdAt: alert.createdAt,
+    }));
   } catch (err) {
     console.error("getUntriggeredAlerts error:", err);
     return [];
@@ -154,7 +179,7 @@ export const updateAlert = async (
 
     await connectToDatabase();
 
-    const updatedAlert = await PriceAlert.findByIdAndUpdate(
+    const updatedAlert = await PriceAlertModel.findByIdAndUpdate(
       alertId,
       {
         targetPrice,

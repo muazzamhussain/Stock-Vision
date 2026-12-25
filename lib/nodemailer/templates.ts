@@ -247,7 +247,7 @@ export const NEWS_SUMMARY_EMAIL_TEMPLATE = `<!DOCTYPE html>
         The headlines moving the markets today, in one quick read.
     </div>
 
-    <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="background-color: #050505;">
+    <table role="presentation" cellspacing="5px" cellpadding="0" border="0" width="100%" style="background-color: #050505;">
         <tr>
             <td align="center" class="outer" style="padding: 16px 4px;">
 
@@ -844,7 +844,7 @@ export const VOLUME_ALERT_EMAIL_TEMPLATE = `<!DOCTYPE html>
                                 <tr>
                                     <td align="center">
                                         <h1 class="mobile-title" style="margin: 0 0 10px 0; font-size: 24px; font-weight: 700; color: #ffffff; line-height: 1.2;">
-                                            📊 Volume Alert
+                                            Volume Alert
                                         </h1>
                                         <p style="margin: 0; font-size: 16px; color: #ffffff; opacity: 0.9;">
                                             {{timestamp}}

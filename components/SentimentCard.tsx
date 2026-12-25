@@ -53,6 +53,13 @@ const SentimentCard = ({ symbol }: { symbol: string }) => {
         return;
       }
 
+      if ("cached" in result && result.cached) {
+        await loadSentiment(true);
+        toast.info("Sentiment is already up to date.");
+        setIsAnalyzing(false);
+        return;
+      }
+
       toast.success("Sentiment analysis triggered. It may take a moment to update.");
 
       // Keep the button disabled until fresh data shows up (or we time out)

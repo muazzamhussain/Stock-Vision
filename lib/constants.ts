@@ -343,3 +343,5 @@ export const WATCHLIST_TABLE_HEADER = [
   "Alert",
   "Action",
 ];
+
+export const SENTIMENT_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours

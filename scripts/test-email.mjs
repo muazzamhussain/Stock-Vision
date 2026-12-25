@@ -129,7 +129,7 @@ const runTests = async () => {
         const info = await sendTestEmail(transporter, config.user, TEST_RECIPIENT);
 
         // Step 5: Results
-        console.log("\n📊 TEST RESULTS:");
+        console.log("\nTEST RESULTS:");
         console.log("─────────────────────────────");
         console.log(`✅ Status   : Email sent successfully`);
         console.log(`📨 Message  : ${info.messageId}`);

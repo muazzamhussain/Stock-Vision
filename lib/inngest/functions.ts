@@ -2,8 +2,9 @@ import { inngest } from "@/lib/inngest/client";
 import {
   NEWS_SUMMARY_EMAIL_PROMPT,
   PERSONALIZED_WELCOME_EMAIL_PROMPT,
+  SENTIMENT_ANALYSIS_PROMPT,
 } from "@/lib/inngest/prompts";
-import { sendNewsSummaryEmail, sendWelcomeEmail } from "@/lib/nodemailer";
+import { sendNewsSummaryEmail, sendWelcomeEmail, sendAlertEmail } from "@/lib/nodemailer";
 import { getAllUsersForNewsEmail } from "@/lib/actions/user.actions";
 import { getWatchlistSymbolsByEmail } from "@/lib/actions/watchlist.actions";
 import { getNews } from "@/lib/actions/finnhub.actions";
@@ -12,15 +13,59 @@ import {
   getUntriggeredAlerts,
   markAlertTriggered,
 } from "@/lib/actions/alert.actions";
-import { getEmailPreferencesByUserId } from "@/lib/actions/emailPreferences.actions";
-import { sendAlertEmail } from "@/lib/nodemailer";
-import { saveSentimentResult } from "@/lib/actions/sentiment.actions";
-import { SENTIMENT_ANALYSIS_PROMPT } from "@/lib/inngest/prompts";
-import { getOrCreateEmailPreferences } from "@/lib/actions/emailPreferences.actions";
+import {
+  getEmailPreferencesByUserId,
+  getOrCreateEmailPreferences,
+} from "@/lib/actions/emailPreferences.actions";
+import {
+  getSentimentForSymbol,
+  saveSentimentResult
+} from "@/lib/actions/sentiment.actions";
+import { generateGeminiText } from "@/lib/ai/gemini";
+
+import { SENTIMENT_CACHE_TTL_MS } from "@/lib/constants";
+
+const DEFAULT_WELCOME_INTRO =
+  "Thanks for joining Stock Vision. You now have the tools to track markets and make smarter moves.";
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function compactArticlesForPrompt(articles: MarketNewsArticle[]) {
+  return articles.map((a) => ({
+    headline: a.headline,
+    summary: (a.summary || "").slice(0, 300),
+    source: a.source,
+    url: a.url,
+  }));
+}
+
+function buildFallbackNewsHtml(articles: MarketNewsArticle[]): string {
+  if (!articles.length) return "No market news.";
+  const cards = articles
+    .map(
+      (a) => `<div class="dark-info-box" style="background-color: #212328; padding: 24px; margin: 20px 0; border-radius: 8px;">
+  <h4 class="dark-text" style="margin: 0 0 12px 0; font-size: 18px; font-weight: 600; color: #FDD458; line-height: 1.4;">${escapeHtml(a.headline)}</h4>
+  <p class="dark-text-secondary" style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #CCDADC;">${escapeHtml((a.summary || "").slice(0, 320))}</p>
+  <div style="margin: 16px 0 0 0;">
+    <a href="${escapeHtml(a.url)}" style="color: #FDD458; text-decoration: none; font-weight: 500; font-size: 14px;" target="_blank" rel="noopener noreferrer">Read Full Story →</a>
+  </div>
+</div>`,
+    )
+    .join("\n");
+
+  return `<h3 class="mobile-news-title dark-text" style="margin: 30px 0 15px 0; font-size: 18px; font-weight: 600; color: #f8f9fa; line-height: 1.3;">Market Overview</h3>\n${cards}`;
+}
 
 export const sendSignUpEmail = inngest.createFunction(
   {
     id: "sign-up-email",
+    retries: 1,
     triggers: [{ event: "app/user.created" }],
   },
   async ({ event, step }) => {
@@ -46,23 +91,19 @@ export const sendSignUpEmail = inngest.createFunction(
       userProfile,
     );
 
-    const response = await step.ai.infer("generate-welcome-intro", {
-      model: step.ai.models.gemini({ model: "gemini-3.5-flash-lite" }),
-      body: {
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: prompt }],
-          },
-        ],
-      },
+    const introText = await step.run("generate-welcome-intro", async () => {
+      try {
+        const { text } = await generateGeminiText({
+          prompt,
+          maxOutputTokens: 256,
+          temperature: 0.5,
+        });
+        return text || DEFAULT_WELCOME_INTRO;
+      } catch (err) {
+        console.warn("Welcome intro Gemini fallback used:", err);
+        return DEFAULT_WELCOME_INTRO;
+      }
     });
-
-    const part = response.candidates?.[0]?.content?.parts?.[0];
-
-    const introText =
-      (part && "text" in part ? part.text : null) ??
-      "Thanks for joining Stock Vision. You now have the tools to track markets and make smarter moves.";
 
     const prefs = await step.run(
       "create-email-preferences",
@@ -93,7 +134,9 @@ export const sendSignUpEmail = inngest.createFunction(
 export const sendDailyNewsSummary = inngest.createFunction(
   {
     id: "daily-news-summary",
-    triggers: [{ event: "app/send.daily.news" }, { cron: "0 12 * * *"}],
+    retries: 1,
+    concurrency: { limit: 1 },
+    triggers: [{ event: "app/send.daily.news" }, { cron: "0 12 * * *" }],
   },
   async ({ step }) => {
     const users = await step.run("get-all-users", getAllUsersForNewsEmail);
@@ -126,29 +169,54 @@ export const sendDailyNewsSummary = inngest.createFunction(
     });
 
     const userNewsSummaries: { user: User; newsContent: string | null }[] = [];
+    const runSummaryCache = new Map<string, string>();
 
     for (const { user, articles } of results) {
+      if (!articles || articles.length === 0) {
+        userNewsSummaries.push({ user, newsContent: "No market news." });
+        continue;
+      }
+
+      const compact = compactArticlesForPrompt(articles);
+      const cacheKey = compact.map((a) => a.url).join("|");
+      const cachedInRun = runSummaryCache.get(cacheKey);
+      if (cachedInRun) {
+        userNewsSummaries.push({ user, newsContent: cachedInRun });
+        continue;
+      }
+
       try {
         const prompt = NEWS_SUMMARY_EMAIL_PROMPT.replace(
           "{{newsData}}",
-          JSON.stringify(articles, null, 2),
+          JSON.stringify(compact),
         );
 
-        const response = await step.ai.infer(`summarize-news-${user.email}`, {
-          model: step.ai.models.gemini({ model: "gemini-3.5-flash-lite" }),
-          body: {
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
+        const newsContent = await step.run(
+          `summarize-news-${user.email}`,
+          async () => {
+            try {
+              const { text } = await generateGeminiText({
+                prompt,
+                maxOutputTokens: 2048,
+                temperature: 0.4,
+                cacheTtlMs: 30 * 60 * 1000,
+              });
+              return text || buildFallbackNewsHtml(articles);
+            } catch (err) {
+              console.warn(
+                `Gemini news summary failed for ${user.email}, using fallback HTML:`,
+                err,
+              );
+              return buildFallbackNewsHtml(articles);
+            }
           },
-        });
+        );
 
-        const part = response.candidates?.[0]?.content?.parts?.[0];
-        const newsContent =
-          (part && "text" in part ? part.text : null) || "No market news.";
-
+        runSummaryCache.set(cacheKey, newsContent);
         userNewsSummaries.push({ user, newsContent });
       } catch (e) {
         console.error("Failed to summarize news for:", user.email, e);
-        userNewsSummaries.push({ user, newsContent: null });
+        userNewsSummaries.push({ user, newsContent: buildFallbackNewsHtml(articles) });
       }
     }
 
@@ -238,9 +306,10 @@ export const checkPriceAlerts = inngest.createFunction(
               email: prefs.email,
               symbol: alert.symbol,
               company: alert.company,
-              targetPrice: alert.targetPrice,
+              targetPrice: String(alert.targetPrice),
               condition: alert.condition,
-              currentPrice,
+              currentPrice: String(currentPrice),
+              stockUrl: `${process.env.NEXT_PUBLIC_APP_URL}/stocks/${alert.symbol}`,
               unsubscribeToken: prefs.unsubscribeToken,
             });
           }
@@ -265,10 +334,30 @@ export const checkPriceAlerts = inngest.createFunction(
 export const analyzeSentiment = inngest.createFunction(
   {
     id: "analyze-sentiment",
+    retries: 1,
+    concurrency: { limit: 2 },
     triggers: [{ event: "app/sentiment.analyze" }],
   },
   async ({ event, step }) => {
-    const { symbol } = event.data as { symbol: string };
+    const { symbol, force } = event.data as { symbol: string; force?: boolean };
+
+    if (!force) {
+      const existing = (await step.run("check-cached-sentiment", async () => {
+        return await getSentimentForSymbol(symbol);
+      })) as { analyzedAt?: string | Date } | null;
+
+      if (
+        existing?.analyzedAt &&
+        Date.now() - new Date(existing.analyzedAt).getTime() < SENTIMENT_CACHE_TTL_MS
+      ) {
+        return {
+          success: true,
+          symbol,
+          cached: true,
+          sentiment: existing,
+        };
+      }
+    }
 
     // Fetch news for the symbol
     const news = await step.run("fetch-news", async () => {
@@ -294,19 +383,21 @@ export const analyzeSentiment = inngest.createFunction(
       headlines,
     );
 
-    const response = await step.ai.infer("analyze-sentiment-ai", {
-      model: step.ai.models.gemini({ model: "gemini-3.5-flash-lite" }),
-      body: {
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-      },
+    const text = await step.run("analyze-sentiment-ai", async () => {
+      const res = await generateGeminiText({
+        prompt,
+        maxOutputTokens: 512,
+        temperature: 0.2,
+        responseMimeType: "application/json",
+        cacheTtlMs: 30 * 60 * 1000,
+      });
+      return res.text;
     });
 
     // Parse the response
-    const part = response.candidates?.[0]?.content?.parts?.[0];
     let result;
 
     try {
-      const text = part && "text" in part ? part.text : null;
       if (text) {
         // Try to extract JSON from the response
         const jsonMatch = text.match(/\{[\s\S]*\}/);
