@@ -14,19 +14,34 @@ export const transporter = nodemailer.createTransport({
   },
 });
 
+function getAppUrl(): string {
+  const raw =
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.BETTER_AUTH_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+  return raw.replace(/\/+$/, "");
+}
+
+function getUnsubscribeUrl(appUrl: string, unsubscribeToken?: string): string {
+  if (!unsubscribeToken) {
+    return appUrl;
+  }
+  return `${appUrl}/api/unsubscribe?token=${encodeURIComponent(unsubscribeToken)}`;
+}
+
 export const sendWelcomeEmail = async ({
   email,
   name,
   intro,
   unsubscribeToken,
 }: WelcomeEmailData & { unsubscribeToken: string }) => {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-  const unsubscribeUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/unsubscribe?token=${unsubscribeToken}`;
+  const appUrl = getAppUrl();
+  const unsubscribeUrl = getUnsubscribeUrl(appUrl, unsubscribeToken);
 
-  const htmlTemplate = WELCOME_EMAIL_TEMPLATE.replace("{{name}}", name)
-    .replace("{{intro}}", intro)
-    .replace("{{appUrl}}", appUrl!)
-    .replace("{{unsubscribeUrl}}", unsubscribeUrl);
+  const htmlTemplate = WELCOME_EMAIL_TEMPLATE.replaceAll("{{name}}", name)
+    .replaceAll("{{intro}}", intro)
+    .replaceAll("{{appUrl}}", appUrl)
+    .replaceAll("{{unsubscribeUrl}}", unsubscribeUrl);
 
   const mailOptions = {
     from: `"Stock Vision" <Stock Vision@muazzam.page.gd>`,
@@ -50,13 +65,13 @@ export const sendNewsSummaryEmail = async ({
   newsContent: string;
   unsubscribeToken: string;
 }): Promise<void> => {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-  const unsubscribeUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/unsubscribe?token=${unsubscribeToken}`;
+  const appUrl = getAppUrl();
+  const unsubscribeUrl = getUnsubscribeUrl(appUrl, unsubscribeToken);
 
-  const htmlTemplate = NEWS_SUMMARY_EMAIL_TEMPLATE.replace("{{date}}", date)
-    .replace("{{newsContent}}", newsContent)
-    .replace("{{appUrl}}", appUrl!)
-    .replace("{{unsubscribeUrl}}", unsubscribeUrl);
+  const htmlTemplate = NEWS_SUMMARY_EMAIL_TEMPLATE.replaceAll("{{date}}", date)
+    .replaceAll("{{newsContent}}", newsContent)
+    .replaceAll("{{appUrl}}", appUrl)
+    .replaceAll("{{unsubscribeUrl}}", unsubscribeUrl);
 
   const mailOptions = {
     from: `"Stock Vision News" <Stock Vision@muazzam.page.gd>`,
@@ -89,17 +104,17 @@ export const sendAlertEmail = async ({
   stockUrl: string;
   unsubscribeToken: string;
 }) => {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-  const unsubscribeUrl = `${appUrl}/api/unsubscribe?token=${unsubscribeToken}`;
+  const appUrl = getAppUrl();
+  const unsubscribeUrl = getUnsubscribeUrl(appUrl, unsubscribeToken);
 
-  const htmlTemplate = PRICE_ALERT_EMAIL_TEMPLATE.replace("{{symbol}}", symbol)
-    .replace("{{company}}", company)
-    .replace("{{currentPrice}}", currentPrice)
-    .replace("{{targetPrice}}", targetPrice)
-    .replace("{{condition}}", condition)
-    .replace("{{stockUrl}}", stockUrl)
-    .replace("{{unsubscribeUrl}}", unsubscribeUrl)
-    .replace("{{appUrl}}", appUrl!);
+  const htmlTemplate = PRICE_ALERT_EMAIL_TEMPLATE.replaceAll("{{symbol}}", symbol)
+    .replaceAll("{{company}}", company)
+    .replaceAll("{{currentPrice}}", currentPrice)
+    .replaceAll("{{targetPrice}}", targetPrice)
+    .replaceAll("{{condition}}", condition)
+    .replaceAll("{{stockUrl}}", stockUrl)
+    .replaceAll("{{unsubscribeUrl}}", unsubscribeUrl)
+    .replaceAll("{{appUrl}}", appUrl);
 
   const mailOptions = {
     from: `"Stock Vision" <StockVision@muazzam.page.gd>`,
@@ -119,12 +134,12 @@ export const sendResetPasswordEmail = async ({
   email: string;
   resetUrl: string;
 }) => {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+  const appUrl = getAppUrl();
 
-  const htmlTemplate = RESET_PASSWORD_EMAIL_TEMPLATE.replace(
-    /{{resetUrl}}/g,
+  const htmlTemplate = RESET_PASSWORD_EMAIL_TEMPLATE.replaceAll(
+    "{{resetUrl}}",
     resetUrl,
-  ).replace("{{appUrl}}", appUrl!);
+  ).replaceAll("{{appUrl}}", appUrl);
 
   const mailOptions = {
     from: `"Stock Vision" <Stock Vision@muazzam.page.gd>`,

@@ -300,7 +300,7 @@ export const NEWS_SUMMARY_EMAIL_TEMPLATE = `<!DOCTYPE html>
                         <td class="px-footer" style="padding: 14px 20px 16px 20px; border-top: 1px solid #30333A; background-color: #101010; border-radius: 0 0 10px 10px;">
                             <p style="margin: 0 0 6px 0; font-size: 12px; line-height: 1.5; color: #8b93a1;">
                                 You're receiving this because you subscribed to Stock Vision news updates.
-                                <a href="#" style="color: #a1a8b3; text-decoration: underline;">Unsubscribe</a>
+                                <a href="{{unsubscribeUrl}}" style="color: #a1a8b3; text-decoration: underline;">Unsubscribe</a>
                                 &nbsp;|&nbsp;
                                 <a href="{{appUrl}}" style="color: #a1a8b3; text-decoration: underline;">Visit Stock Vision</a>
                             </p>
@@ -510,7 +510,7 @@ export const STOCK_ALERT_UPPER_EMAIL_TEMPLATE = `<!DOCTYPE html>
                                     You're receiving this because you subscribed to Stock Vision news updates.
                                 </p>
                                 <p style="margin: 0 0 10px 0; font-size: 14px; line-height: 1.5; color: #CCDADC !important;">
-                                    <a href="#" style="color: #CCDADC !important; text-decoration: underline;">Unsubscribe</a> | 
+                                    <a href="{{unsubscribeUrl}}" style="color: #CCDADC !important; text-decoration: underline;">Unsubscribe</a> | 
                                     <a href="{{appUrl}}" style="color: #CCDADC !important; text-decoration: underline;">Visit Stock Vision</a>
                                 </p>
                                 <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #CCDADC !important;">
@@ -719,7 +719,7 @@ export const STOCK_ALERT_LOWER_EMAIL_TEMPLATE = `<!DOCTYPE html>
                                     You're receiving this because you subscribed to Stock Vision news updates.
                                 </p>
                                 <p style="margin: 0 0 10px 0; font-size: 14px; line-height: 1.5; color: #CCDADC !important;">
-                                    <a href="#" style="color: #CCDADC !important; text-decoration: underline;">Unsubscribe</a> | 
+                                    <a href="{{unsubscribeUrl}}" style="color: #CCDADC !important; text-decoration: underline;">Unsubscribe</a> | 
                                     <a href="{{appUrl}}" style="color: #CCDADC !important; text-decoration: underline;">Visit Stock Vision</a>
                                 </p>
                                 <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #CCDADC !important;">
@@ -939,7 +939,7 @@ export const VOLUME_ALERT_EMAIL_TEMPLATE = `<!DOCTYPE html>
                                     You're receiving this because you subscribed to Stock Vision news updates.
                                 </p>
                                 <p style="margin: 0 0 10px 0; font-size: 14px; line-height: 1.5; color: #CCDADC !important;">
-                                    <a href="#" style="color: #CCDADC !important; text-decoration: underline;">Unsubscribe</a> | 
+                                    <a href="{{unsubscribeUrl}}" style="color: #CCDADC !important; text-decoration: underline;">Unsubscribe</a> | 
                                     <a href="{{appUrl}}" style="color: #CCDADC !important; text-decoration: underline;">Visit Stock Vision</a>
                                 </p>
                                 <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #CCDADC !important;">
