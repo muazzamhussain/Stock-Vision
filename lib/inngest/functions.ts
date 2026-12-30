@@ -252,7 +252,7 @@ export const checkPriceAlerts = inngest.createFunction(
   {
     id: "check-price-alerts",
     triggers: [
-      { cron: "*/1 * * * *" }, // Every minute
+      { cron: "*/15 * * * *" }, // Every 15 misnute
     ],
   },
   async ({ step }) => {
