@@ -21,15 +21,29 @@ import {
 } from "recharts";
 import { getHistoricalPricesBatch } from "@/lib/actions/finnhub.actions";
 
+interface CompareStockMetrics {
+  symbol: string;
+  company: string;
+  sector: string;
+  price: number;
+  change: number;
+  marketCap: number;
+  peRatio: number | null;
+  high52w: number | null;
+  low52w: number | null;
+  eps: number | null;
+  volume: number;
+}
+
+type HistoryPoint = Record<string, string | number>;
+
 const ComparePage = () => {
-  const [selectedStocks, setSelectedStocks] = useState<any[]>([]);
+  const [selectedStocks, setSelectedStocks] = useState<Array<StockWithWatchlistStatus & CompareStockMetrics>>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [searchResults, setSearchResults] = useState<StockWithWatchlistStatus[]>([]);
   const [searching, setSearching] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [stockData, setStockData] = useState<any[]>([]);
-  const [priceHistory, setPriceHistory] = useState<any[]>([]);
-  const [historyData, setHistoryData] = useState<any[]>([]);
+  const [, setLoading] = useState(false);
+  const [historyData, setHistoryData] = useState<HistoryPoint[]>([]);
 
   const handleSearch = async () => {
     if (!searchQuery.trim()) return;
@@ -37,14 +51,14 @@ const ComparePage = () => {
     try {
       const results = await searchStocks(searchQuery.trim());
       setSearchResults(results.slice(0, 10));
-    } catch (error) {
+    } catch {
       toast.error("Failed to search stocks.");
     } finally {
       setSearching(false);
     }
   };
 
-  const addStock = async (stock: any) => {
+  const addStock = async (stock: StockWithWatchlistStatus) => {
     if (selectedStocks.length >= 5) {
       toast.error("Maximum 5 stocks can be compared.");
       return;
@@ -65,7 +79,7 @@ const ComparePage = () => {
       } else {
         toast.error(`Failed to load data for ${stock.symbol}.`);
       }
-    } catch (error) {
+    } catch {
       toast.error(`Failed to load data for ${stock.symbol}.`);
     } finally {
       setLoading(false);

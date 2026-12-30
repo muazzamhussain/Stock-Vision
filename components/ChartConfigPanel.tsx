@@ -4,11 +4,9 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { saveChartConfig, getChartConfig } from "@/lib/actions/chart.actions";
 import { Save, X } from "lucide-react";
-import { symbol } from "better-auth";
 
 const INDICATORS = [
   { value: "RSI", label: "RSI" },
@@ -65,7 +63,7 @@ const ChartConfigPanel = ({ symbol, onSave }: ChartConfigPanelProps) => {
       } else {
         toast.error(result.error || "Failed to save configuration.");
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to save configuration.");
     } finally {
       setSaving(false);

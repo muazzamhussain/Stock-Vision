@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { getSentimentForSymbol, triggerSentimentAnalysis } from "@/lib/actions/sentiment.actions";
 import { toast } from "sonner";
@@ -9,34 +9,42 @@ import { RefreshCw, TrendingUp, TrendingDown, Minus } from "lucide-react";
 const POLL_INTERVAL = 3000; // ms between checks
 const MAX_ATTEMPTS = 10; // gives up after ~30s so the button never stays stuck
 
+interface SentimentData {
+  label: "Bullish" | "Bearish" | "Neutral" | string;
+  score: number;
+  summary: string;
+  keyFactors?: string[];
+  analyzedAt: string | Date;
+}
+
 const SentimentCard = ({ symbol }: { symbol: string }) => {
-  const [sentiment, setSentiment] = useState<any>(null);
+  const [sentiment, setSentiment] = useState<SentimentData | null>(null);
   const [loading, setLoading] = useState(true);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const loadSentiment = async (silent = false) => {
+  const loadSentiment = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
       const data = await getSentimentForSymbol(symbol);
-      setSentiment(data);
-      return data;
+      setSentiment(data as SentimentData | null);
+      return data as SentimentData | null;
     } catch (error) {
       console.error("Failed to load sentiment:", error);
       return null;
     } finally {
       if (!silent) setLoading(false);
     }
-  };
+  }, [symbol]);
 
   useEffect(() => {
-    loadSentiment();
+    void loadSentiment();
 
     return () => {
       if (pollRef.current) clearTimeout(pollRef.current);
       setIsAnalyzing(false);
     };
-  }, [symbol]);
+  }, [loadSentiment]);
 
   const handleRefresh = async () => {
     if (isAnalyzing) return; // extra guard against double triggers
@@ -77,7 +85,7 @@ const SentimentCard = ({ symbol }: { symbol: string }) => {
       };
 
       pollRef.current = setTimeout(poll, POLL_INTERVAL);
-    } catch (error) {
+    } catch {
       toast.error("Failed to trigger sentiment analysis.");
       setIsAnalyzing(false);
     }

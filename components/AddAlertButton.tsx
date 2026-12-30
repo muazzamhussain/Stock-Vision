@@ -47,7 +47,7 @@ const AddAlertButton = ({ symbol, company }: { symbol: string; company: string }
       } else {
         toast.error(result.error || "Failed to create alert.");
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to create alert.");
     } finally {
       setPending(false);

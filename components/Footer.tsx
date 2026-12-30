@@ -121,7 +121,7 @@ const Footer = () => {
                   href="mailto:msktehrai@gmail.com"
                   className="inline-flex min-h-[44px] items-center transition hover:text-yellow-600 dark:hover:text-yellow-400"
                 >
-                  msktehrai@gmail.com
+                  <button>Contact Support</button>
                 </a>
               </li>
             </ul>

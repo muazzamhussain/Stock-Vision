@@ -100,6 +100,49 @@ export async function getNews(symbols?: string[]): Promise<MarketNewsArticle[]> 
   }
 }
 
+interface FinnhubProfile {
+  name?: string;
+  ticker?: string;
+  exchange?: string;
+  finnhubIndustry?: string;
+  marketCapitalization?: number;
+}
+
+interface FinnhubQuote {
+  c?: number;
+  dp?: number;
+  v?: number;
+}
+
+interface FinnhubMetricsResponse {
+  metric?: {
+    peNormalizedAnnual?: number;
+    peBasicExclExtraTTM?: number;
+    '52WeekHigh'?: number;
+    '52WeekLow'?: number;
+    epsBasicExclExtraTTM?: number;
+  };
+}
+
+interface FinnhubCandleResponse {
+  s?: string;
+  c?: number[];
+  t?: number[];
+}
+
+interface FinnhubEarningsItem {
+  symbol: string;
+  [key: string]: unknown;
+}
+
+interface FinnhubEarningsResponse {
+  earningsCalendar?: FinnhubEarningsItem[];
+}
+
+interface SearchResultWithExchange extends FinnhubSearchResult {
+  __exchange?: string;
+}
+
 const searchStocksCached = unstable_cache(
   async (query: string): Promise<StockWithWatchlistStatus[]> => {
   try {
@@ -111,7 +154,7 @@ const searchStocksCached = unstable_cache(
 
     const trimmed = query.trim();
 
-    let results: FinnhubSearchResult[] = [];
+    let results: SearchResultWithExchange[] = [];
 
     if (!trimmed) {
       // Fetch top 10 popular symbols' profiles
@@ -121,11 +164,11 @@ const searchStocksCached = unstable_cache(
           try {
             const url = `${FINNHUB_BASE_URL}/stock/profile2?symbol=${encodeURIComponent(sym)}&token=${token}`;
             // Revalidate every hour
-            const profile = await fetchJSON<any>(url, 3600);
-            return { sym, profile } as { sym: string; profile: any };
+            const profile = await fetchJSON<FinnhubProfile>(url, 3600);
+            return { sym, profile } as { sym: string; profile: FinnhubProfile | null };
           } catch (e) {
             logger.error('Error fetching profile2', { symbol: sym, error: e });
-            return { sym, profile: null } as { sym: string; profile: any };
+            return { sym, profile: null } as { sym: string; profile: FinnhubProfile | null };
           }
         })
       );
@@ -136,16 +179,16 @@ const searchStocksCached = unstable_cache(
           const name: string | undefined = profile?.name || profile?.ticker || undefined;
           const exchange: string | undefined = profile?.exchange || undefined;
           if (!name) return undefined;
-          const r: FinnhubSearchResult = {
+          const r: SearchResultWithExchange = {
             symbol,
             description: name,
             displaySymbol: symbol,
             type: 'Common Stock',
+            __exchange: exchange,
           };
-          (r as any).__exchange = exchange;
           return r;
         })
-        .filter((x): x is FinnhubSearchResult => Boolean(x));
+        .filter((x): x is SearchResultWithExchange => Boolean(x));
     } else {
       const url = `${FINNHUB_BASE_URL}/search?q=${encodeURIComponent(trimmed)}&token=${token}`;
       const data = await fetchJSON<FinnhubSearchResponse>(url, 1800);
@@ -157,7 +200,7 @@ const searchStocksCached = unstable_cache(
         const upper = (r.symbol || '').toUpperCase();
         const name = r.description || upper;
         const exchangeFromDisplay = (r.displaySymbol as string | undefined) || undefined;
-        const exchangeFromProfile = (r as any).__exchange as string | undefined;
+        const exchangeFromProfile = r.__exchange;
         const exchange = exchangeFromDisplay || exchangeFromProfile || 'US';
         const type = r.type || 'Stock';
         const item: StockWithWatchlistStatus = {
@@ -196,9 +239,9 @@ export const getStockMetrics = async (symbol: string) => {
     
     // Fetch all data in parallel
     const [quote, profile, metrics] = await Promise.all([
-      fetchJSON<any>(`${FINNHUB_BASE_URL}/quote?symbol=${encodeURIComponent(normalizedSymbol)}&token=${token}`, 300),
-      fetchJSON<any>(`${FINNHUB_BASE_URL}/stock/profile2?symbol=${encodeURIComponent(normalizedSymbol)}&token=${token}`, 3600),
-      fetchJSON<any>(`${FINNHUB_BASE_URL}/stock/metric?symbol=${encodeURIComponent(normalizedSymbol)}&metric=all&token=${token}`, 3600),
+      fetchJSON<FinnhubQuote>(`${FINNHUB_BASE_URL}/quote?symbol=${encodeURIComponent(normalizedSymbol)}&token=${token}`, 300),
+      fetchJSON<FinnhubProfile>(`${FINNHUB_BASE_URL}/stock/profile2?symbol=${encodeURIComponent(normalizedSymbol)}&token=${token}`, 3600),
+      fetchJSON<FinnhubMetricsResponse>(`${FINNHUB_BASE_URL}/stock/metric?symbol=${encodeURIComponent(normalizedSymbol)}&metric=all&token=${token}`, 3600),
     ]);
 
     const metricData = metrics?.metric || {};
@@ -244,12 +287,13 @@ export const getHistoricalPrices = async (symbol: string, days: number = 30) => 
     const to = Math.floor(endDate.getTime() / 1000);
 
     const url = `${FINNHUB_BASE_URL}/stock/candle?symbol=${encodeURIComponent(symbol)}&resolution=D&from=${from}&to=${to}&token=${token}`;
-    const data = await fetchJSON<any>(url, 3600);
+    const data = await fetchJSON<FinnhubCandleResponse>(url, 3600);
 
-    if (data.s === 'ok' && data.c) {
+    if (data.s === 'ok' && data.c && data.t) {
+      const prices = data.c;
       return data.t.map((timestamp: number, index: number) => ({
         date: new Date(timestamp * 1000).toLocaleDateString(),
-        [symbol]: data.c[index],
+        [symbol]: prices[index],
       }));
     }
     
@@ -269,8 +313,7 @@ export const getHistoricalPricesBatch = async (symbols: string[], days: number =
   );
   
   // Merge price data by date
-  const mergedData: any[] = [];
-  const dateMap: { [key: string]: any } = {};
+  const dateMap: Record<string, Record<string, string | number>> = {};
   
   for (const result of results) {
     for (const entry of result.data) {
@@ -293,12 +336,12 @@ export const getEarningsCalendar = async (symbols: string[], from: string, to: s
     }
 
     const url = `${FINNHUB_BASE_URL}/calendar/earnings?from=${from}&to=${to}&token=${token}`;
-    const data = await fetchJSON<any>(url, 3600);
+    const data = await fetchJSON<FinnhubEarningsResponse>(url, 3600);
 
     if (data && data.earningsCalendar) {
       // Filter to only include requested symbols
       const symbolSet = new Set(symbols.map(s => s.toUpperCase()));
-      return data.earningsCalendar.filter((item: any) => 
+      return data.earningsCalendar.filter((item) =>
         symbolSet.has(item.symbol.toUpperCase())
       );
     }
@@ -318,7 +361,7 @@ export const getIPOCalendar = async (from: string, to: string) => {
     }
 
     const url = `${FINNHUB_BASE_URL}/calendar/ipo?from=${from}&to=${to}&token=${token}`;
-    const data = await fetchJSON<any>(url, 3600);
+    const data = await fetchJSON<Record<string, unknown>>(url, 3600);
 
     return data || [];
   } catch (err) {
@@ -335,11 +378,11 @@ export const getEconomicCalendar = async () => {
     }
 
     const url = `${FINNHUB_BASE_URL}/calendar/economic?token=${token}`;
-    const data = await fetchJSON<any>(url, 3600);
+    const data = await fetchJSON<Record<string, unknown>>(url, 3600);
 
     return data || [];
-  } catch (err: any) {
-    if (err.message?.includes("403")) {
+  } catch (err: unknown) {
+    if (err instanceof Error && err.message.includes("403")) {
       logger.warn("Economic calendar isn't available on your Finnhub plan.");
       return [];
     }

@@ -12,7 +12,6 @@ import {
   SYMBOL_INFO_WIDGET_CONFIG,
   CANDLE_CHART_WIDGET_CONFIG,
   BASELINE_WIDGET_CONFIG,
-  TECHNICAL_ANALYSIS_WIDGET_CONFIG,
   COMPANY_FINANCIALS_WIDGET_CONFIG,
 } from "@/lib/constants";
 import { getChartConfig } from "@/lib/actions/chart.actions";
@@ -27,7 +26,6 @@ interface Props {
 export default function StockDetailClient({
   symbol,
   initialIsInWatchlist,
-  sessionUser,
 }: Props) {
   const [indicators, setIndicators] = useState<string[]>([]);
   const [isInWatchlist, setIsInWatchlist] = useState(initialIsInWatchlist);
@@ -60,7 +58,7 @@ export default function StockDetailClient({
   const scriptUrl =
     "https://s3.tradingview.com/external-embedding/embed-widget-";
 
-  const handleIndicatorsSaved = (newIndicators: string[], notes: string) => {
+  const handleIndicatorsSaved = (newIndicators: string[]) => {
     setIndicators(newIndicators);
     // increment key to force the chart widget to fully re‑initialise
     setChartKey((prev) => prev + 1);
