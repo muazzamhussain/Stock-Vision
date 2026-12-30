@@ -20,30 +20,89 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { createAlert } from "@/lib/actions/alert.actions";
+import type { AlertCondition } from "@/database/models/priceAlert.model";
 import { Siren } from "lucide-react";
 
-const AddAlertButton = ({ symbol, company }: { symbol: string; company: string }) => {
+const CONDITION_META: Record<
+  AlertCondition,
+  { label: string; valueLabel?: string; placeholder?: string }
+> = {
+  above: {
+    label: "Price above target",
+    valueLabel: "Target Price ($)",
+    placeholder: "Enter target price",
+  },
+  below: {
+    label: "Price below target",
+    valueLabel: "Target Price ($)",
+    placeholder: "Enter target price",
+  },
+  percent_change: {
+    label: "Percent change (%)",
+    valueLabel: "Change Threshold (%)",
+    placeholder: "e.g. 5 or -5",
+  },
+  rsi_threshold: {
+    label: "RSI threshold",
+    valueLabel: "RSI Level (0-100)",
+    placeholder: "e.g. 30 or 70",
+  },
+  volume_spike: {
+    label: "Volume spike (multiplier)",
+    valueLabel: "Volume Multiplier (x avg)",
+    placeholder: "e.g. 2",
+  },
+  week_52_high: {
+    label: "52-week high",
+  },
+  week_52_low: {
+    label: "52-week low",
+  },
+};
+
+const AddAlertButton = ({
+  symbol,
+  company,
+}: {
+  symbol: string;
+  company: string;
+}) => {
   const [open, setOpen] = useState(false);
-  const [targetPrice, setTargetPrice] = useState<string>("");
-  const [condition, setCondition] = useState<"above" | "below">("above");
+  const [valueInput, setValueInput] = useState<string>("");
+  const [condition, setCondition] = useState<AlertCondition>("above");
   const [pending, setPending] = useState(false);
+
+  const meta = CONDITION_META[condition];
+  const needsPrice = condition === "above" || condition === "below";
+  const needsThreshold = Boolean(meta.valueLabel) && !needsPrice;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setPending(true);
 
     try {
-      const price = parseFloat(targetPrice);
-      if (isNaN(price) || price <= 0) {
-        toast.error("Please enter a valid price.");
+      const numericVal = parseFloat(valueInput);
+      if (needsPrice && (isNaN(numericVal) || numericVal <= 0)) {
+        toast.error("Please enter a valid target price.");
+        return;
+      }
+      if (needsThreshold && isNaN(numericVal)) {
+        toast.error("Please enter a valid threshold value.");
         return;
       }
 
-      const result = await createAlert(symbol, company, price, condition);
+      const result = await createAlert(
+        symbol,
+        company,
+        needsPrice ? numericVal : 0,
+        condition,
+        needsThreshold ? numericVal : undefined,
+      );
+
       if (result.success) {
-        toast.success(`Alert set for ${symbol} at $${price.toFixed(2)}`);
+        toast.success(`Alert set for ${symbol} (${meta.label})`);
         setOpen(false);
-        setTargetPrice("");
+        setValueInput("");
       } else {
         toast.error(result.error || "Failed to create alert.");
       }
@@ -60,61 +119,59 @@ const AddAlertButton = ({ symbol, company }: { symbol: string; company: string }
         <Button
           variant="outline"
           size="lg"
-          className="text-yellow-400 hover:text-yellow-300 hover:bg-yellow-500/10 cursor-pointer"
+          aria-label={`Set alert for ${symbol}`}
+          className="text-yellow-600 dark:text-yellow-400 hover:bg-yellow-500/10 cursor-pointer"
         >
-          <Siren className="h-6 w-6" />
+          <Siren className="h-5 w-5" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="bg-gray-800 border-gray-600 text-gray-400 max-w-md">
+      <DialogContent className="bg-card border-border text-foreground max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-xl font-semibold text-white">
-            Set Price Alert for {symbol}
+          <DialogTitle className="text-xl font-semibold">
+            Set Alert for {symbol}
           </DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="targetPrice" className="text-gray-400">
-              Target Price ($)
-            </Label>
-            <Input
-              id="targetPrice"
-              type="number"
-              step="0.01"
-              min="0.01"
-              placeholder="Enter target price"
-              value={targetPrice}
-              onChange={(e) => setTargetPrice(e.target.value)}
-              className="bg-gray-700 border-gray-600 text-white placeholder:text-gray-500"
-              required
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="condition" className="text-gray-400">
-              Condition
-            </Label>
+            <Label htmlFor={`alert-condition-${symbol}`}>Condition</Label>
             <Select
               value={condition}
-              onValueChange={(value) => setCondition(value as "above" | "below")}
+              onValueChange={(v) => {
+                setCondition(v as AlertCondition);
+                setValueInput("");
+              }}
             >
-              <SelectTrigger className="bg-gray-700 border-gray-600 text-white">
+              <SelectTrigger id={`alert-condition-${symbol}`}>
                 <SelectValue placeholder="Select condition" />
               </SelectTrigger>
-              <SelectContent className="bg-gray-700 border-gray-600 text-white">
-                <SelectItem value="above" className="focus:bg-gray-600">
-                  Price goes above target
-                </SelectItem>
-                <SelectItem value="below" className="focus:bg-gray-600">
-                  Price drops below target
-                </SelectItem>
+              <SelectContent>
+                {(Object.keys(CONDITION_META) as AlertCondition[]).map((key) => (
+                  <SelectItem key={key} value={key}>
+                    {CONDITION_META[key].label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
-          <Button
-            type="submit"
-            disabled={pending}
-            className="yellow-btn w-full"
-          >
-            {pending ? "Creating..." : "Create Alert"}
+
+          {meta.valueLabel && (
+            <div className="space-y-2">
+              <Label htmlFor={`alert-val-${symbol}`}>{meta.valueLabel}</Label>
+              <Input
+                id={`alert-val-${symbol}`}
+                type="number"
+                step="any"
+                min={needsPrice ? "0.01" : undefined}
+                placeholder={meta.placeholder}
+                value={valueInput}
+                onChange={(e) => setValueInput(e.target.value)}
+                required
+              />
+            </div>
+          )}
+
+          <Button type="submit" disabled={pending} className="yellow-btn w-full">
+            {pending ? "Saving..." : "Create Alert"}
           </Button>
         </form>
       </DialogContent>

@@ -8,6 +8,9 @@ const PRIMARY_LINKS = [
   { href: "/", label: "Dashboard" },
   { href: "/screener", label: "Screener" },
   { href: "/watchlist", label: "Watchlist" },
+  { href: "/portfolio", label: "Portfolio" },
+  { href: "/compare", label: "Compare" },
+  { href: "/calendar", label: "Calendar" },
   { href: "/alerts", label: "Alerts" },
 ];
 

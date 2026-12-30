@@ -11,11 +11,11 @@ const Footer = () => {
             <h2 className="text-sm font-semibold uppercase tracking-wider text-foreground">
               Product
             </h2>
-            <ul className="space-y-1 text-sm text-muted-foreground">
+            <ul className="text-sm text-muted-foreground">
               <li>
                 <Link
                   href="/"
-                  className="inline-flex min-h-[44px] items-center transition hover:text-yellow-600 dark:hover:text-yellow-400"
+                  className="inline-flex items-center min-h-[30px] transition hover:text-yellow-600 dark:hover:text-yellow-400"
                 >
                   Dashboard
                 </Link>
@@ -23,7 +23,7 @@ const Footer = () => {
               <li>
                 <Link
                   href="/screener"
-                  className="inline-flex min-h-[44px] items-center transition hover:text-yellow-600 dark:hover:text-yellow-400"
+                  className="inline-flex items-center min-h-[30px]  transition hover:text-yellow-600 dark:hover:text-yellow-400"
                 >
                   Screener
                 </Link>
@@ -31,15 +31,39 @@ const Footer = () => {
               <li>
                 <Link
                   href="/watchlist"
-                  className="inline-flex min-h-[44px] items-center transition hover:text-yellow-600 dark:hover:text-yellow-400"
+                  className="inline-flex items-center min-h-[30px]  transition hover:text-yellow-600 dark:hover:text-yellow-400"
                 >
                   Watchlist
                 </Link>
               </li>
               <li>
                 <Link
+                  href="/portfolio"
+                  className="inline-flex items-center min-h-[30px]  transition hover:text-yellow-600 dark:hover:text-yellow-400"
+                >
+                  Portfolio
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/compare"
+                  className="inline-flex items-center min-h-[30px]  transition hover:text-yellow-600 dark:hover:text-yellow-400"
+                >
+                  Compare
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/calendar"
+                  className="inline-flex items-center min-h-[30px]  transition hover:text-yellow-600 dark:hover:text-yellow-400"
+                >
+                  Calendar
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/alerts"
-                  className="inline-flex min-h-[44px] items-center transition hover:text-yellow-600 dark:hover:text-yellow-400"
+                  className="inline-flex items-center min-h-[30px]  transition hover:text-yellow-600 dark:hover:text-yellow-400"
                 >
                   Alerts
                 </Link>
@@ -55,7 +79,7 @@ const Footer = () => {
               <li>
                 <Link
                   href="/about"
-                  className="inline-flex min-h-[44px] items-center transition hover:text-yellow-600 dark:hover:text-yellow-400"
+                  className="inline-flex items-center transition hover:text-yellow-600 dark:hover:text-yellow-400"
                 >
                   About
                 </Link>
@@ -63,7 +87,7 @@ const Footer = () => {
               <li>
                 <Link
                   href="/contact"
-                  className="inline-flex min-h-[44px] items-center transition hover:text-yellow-600 dark:hover:text-yellow-400"
+                  className="inline-flex items-center transition hover:text-yellow-600 dark:hover:text-yellow-400"
                 >
                   Contact
                 </Link>
@@ -75,11 +99,11 @@ const Footer = () => {
             <h2 className="text-sm font-semibold uppercase tracking-wider text-foreground">
               Legal
             </h2>
-            <ul className="space-y-1 text-sm text-muted-foreground">
+            <ul className="text-sm text-muted-foreground">
               <li>
                 <Link
                   href="/privacy"
-                  className="inline-flex min-h-[44px] items-center transition hover:text-yellow-600 dark:hover:text-yellow-400"
+                  className="inline-flex items-center transition hover:text-yellow-600 dark:hover:text-yellow-400"
                 >
                   Privacy Policy
                 </Link>
@@ -87,7 +111,7 @@ const Footer = () => {
               <li>
                 <Link
                   href="/terms"
-                  className="inline-flex min-h-[44px] items-center transition hover:text-yellow-600 dark:hover:text-yellow-400"
+                  className="inline-flex items-center transition hover:text-yellow-600 dark:hover:text-yellow-400"
                 >
                   Terms of Service
                 </Link>
@@ -95,7 +119,7 @@ const Footer = () => {
               <li>
                 <Link
                   href="/disclaimer"
-                  className="inline-flex min-h-[44px] items-center transition hover:text-yellow-600 dark:hover:text-yellow-400"
+                  className="inline-flex items-center transition hover:text-yellow-600 dark:hover:text-yellow-400"
                 >
                   Financial Disclaimer
                 </Link>
@@ -107,11 +131,11 @@ const Footer = () => {
             <h2 className="text-sm font-semibold uppercase tracking-wider text-foreground">
               Trust &amp; Security
             </h2>
-            <ul className="space-y-1 text-sm text-muted-foreground">
+            <ul className="text-sm text-muted-foreground">
               <li>
                 <Link
                   href="/privacy#retention"
-                  className="inline-flex min-h-[44px] items-center transition hover:text-yellow-600 dark:hover:text-yellow-400"
+                  className="inline-flex items-center transition hover:text-yellow-600 dark:hover:text-yellow-400"
                 >
                   Data Protection
                 </Link>
@@ -119,7 +143,7 @@ const Footer = () => {
               <li>
                 <a
                   href="mailto:msktehrai@gmail.com"
-                  className="inline-flex min-h-[44px] items-center transition hover:text-yellow-600 dark:hover:text-yellow-400"
+                  className="inline-flex items-center transition hover:text-yellow-600 dark:hover:text-yellow-400"
                 >
                   <button>Contact Support</button>
                 </a>

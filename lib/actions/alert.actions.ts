@@ -1,8 +1,10 @@
 "use server";
 
 import { connectToDatabase } from "@/database/mongoose";
-import PriceAlertModel from "@/database/models/priceAlert.model";
-import type { PriceAlert } from "@/database/models/priceAlert.model";
+import PriceAlertModel, {
+  type AlertCondition,
+  type PriceAlert,
+} from "@/database/models/priceAlert.model";
 import { getSessionCached } from "@/lib/auth-cache";
 import { revalidatePath } from "next/cache";
 import { Types } from "mongoose";
@@ -17,7 +19,9 @@ export const createAlert = async (
   symbol: string,
   company: string,
   targetPrice: number,
-  condition: "above" | "below",
+  condition: AlertCondition,
+  thresholdValue?: number,
+  lookbackPeriod?: string,
 ) => {
   const user = await getCurrentUser();
   if (!user?.email) {
@@ -32,7 +36,8 @@ export const createAlert = async (
     return { success: false, error: "A stock symbol is required." };
   }
 
-  if (!targetPrice || targetPrice <= 0) {
+  const needsTargetPrice = condition === "above" || condition === "below";
+  if (needsTargetPrice && (!targetPrice || targetPrice <= 0)) {
     return { success: false, error: "Please enter a valid target price." };
   }
 
@@ -43,8 +48,10 @@ export const createAlert = async (
       userId: user.id,
       symbol: normalizedSymbol,
       company: normalizedCompany,
-      targetPrice,
+      targetPrice: needsTargetPrice ? targetPrice : targetPrice || 0,
       condition,
+      thresholdValue,
+      lookbackPeriod,
       isTriggered: false,
     });
 
