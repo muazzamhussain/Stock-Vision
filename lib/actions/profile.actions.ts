@@ -174,3 +174,51 @@ export async function markNotificationRead(notificationId: string) {
     return { success: false, error: "Failed to mark notification as read." };
   }
 }
+
+export async function deactivateMyAccount(reason?: string) {
+  const session = await getSessionCached();
+  if (!session?.user) {
+    return { success: false, error: "Please sign in first." };
+  }
+
+  try {
+    const conn = await connectToDatabase();
+    const db = conn.connection.db;
+    if (!db) return { success: false, error: "Database unavailable." };
+
+    const userId = session.user.id;
+    const filter = mongoose.Types.ObjectId.isValid(userId)
+      ? { _id: new mongoose.Types.ObjectId(userId) }
+      : { id: userId };
+
+    // Soft-delete: deactivate the account while retaining all user data
+    await db.collection("user").updateOne(filter, {
+      $set: {
+        deactivated: true,
+        deactivatedAt: new Date(),
+        deactivationReason: reason?.trim() || "Deactivated by user",
+        updatedAt: new Date(),
+      },
+    });
+
+    // Unsubscribe from future emails without removing preferences
+    await toggleEmailSubscription(userId, false);
+
+    // Revoke all active sessions
+    await db.collection("session").deleteMany({
+      $or: [{ userId }],
+    });
+
+    try {
+      await auth?.api.signOut({ headers: await headers() });
+    } catch {
+      // Session already deleted from DB above
+    }
+
+    logger.info("User deactivated account (soft-delete)", { userId });
+    return { success: true };
+  } catch (error) {
+    logger.error("deactivateMyAccount failed", { error });
+    return { success: false, error: "Could not deactivate your account." };
+  }
+}

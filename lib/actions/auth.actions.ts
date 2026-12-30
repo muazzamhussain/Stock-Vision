@@ -116,7 +116,33 @@ export const signInWithEmail = async ({ email, password }: SignInFormData) => {
   }
 
   try {
-    const response = await auth?.api.signInEmail({ body: { email, password } });
+    const normalizedEmail = email.trim().toLowerCase();
+    await connectToDatabase();
+    const conn = await connectToDatabase();
+    const db = conn.connection.db;
+    if (db) {
+      const existing = await db.collection("user").findOne(
+        { email: normalizedEmail },
+        { projection: { deactivated: 1, blocked: 1 } },
+      );
+      if (existing?.deactivated) {
+        return {
+          success: false,
+          error:
+            "This account has been deactivated. Contact support if you want to reactivate it.",
+        };
+      }
+      if (existing?.blocked) {
+        return {
+          success: false,
+          error: "This account has been suspended by an administrator.",
+        };
+      }
+    }
+
+    const response = await auth?.api.signInEmail({
+      body: { email: normalizedEmail, password },
+    });
 
     if (!response || !response.user) {
       return {

@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  AlertTriangle,
   Bell,
   Check,
   KeyRound,
@@ -18,7 +20,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   changeUserPassword,
+  deactivateMyAccount,
   markNotificationRead,
   updateMyEmailSubscription,
   updateProfileName,
@@ -52,6 +63,7 @@ export interface ProfileSummaryData {
 }
 
 export function ProfileClient({ initialData }: { initialData: ProfileSummaryData }) {
+  const router = useRouter();
   const [name, setName] = useState(initialData.user.name);
   const [savingName, setSavingName] = useState(false);
 
@@ -71,6 +83,30 @@ export function ProfileClient({ initialData }: { initialData: ProfileSummaryData
   const [savingEmail, setSavingEmail] = useState(false);
 
   const [notifications, setNotifications] = useState(initialData.notifications);
+
+  const [deactivateOpen, setDeactivateOpen] = useState(false);
+  const [deactivateConfirmText, setDeactivateConfirmText] = useState("");
+  const [deactivating, setDeactivating] = useState(false);
+
+  const handleDeactivateAccount = async () => {
+    if (deactivateConfirmText.trim().toUpperCase() !== "DEACTIVATE") {
+      toast.error('Please type "DEACTIVATE" to confirm.');
+      return;
+    }
+    setDeactivating(true);
+    try {
+      const res = await deactivateMyAccount();
+      if (res.success) {
+        toast.success("Your account has been deactivated.");
+        setDeactivateOpen(false);
+        router.push("/sign-in");
+      } else {
+        toast.error(res.error || "Could not deactivate account.");
+      }
+    } finally {
+      setDeactivating(false);
+    }
+  };
 
   const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -605,6 +641,86 @@ export function ProfileClient({ initialData }: { initialData: ProfileSummaryData
           </ul>
         )}
       </section>
+
+      {/* Danger Zone: Soft-delete / Deactivate Account */}
+      <section className="rounded-2xl border border-red-500/30 bg-red-500/5 p-6 space-y-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <h2 className="flex items-center gap-2 text-base font-semibold text-red-600 dark:text-red-400">
+              <AlertTriangle className="h-5 w-5" />
+              Delete / Deactivate Account
+            </h2>
+            <p className="text-sm text-muted-foreground max-w-2xl">
+              Deactivating your account signs you out and stops all emails
+              immediately. Your saved data is retained safely in our database so
+              it can be recovered if needed.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setDeactivateOpen(true)}
+            className="shrink-0 border-red-500/40 text-red-600 dark:text-red-400 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+          >
+            Deactivate Account
+          </Button>
+        </div>
+      </section>
+
+      <Dialog open={deactivateOpen} onOpenChange={setDeactivateOpen}>
+        <DialogContent className="bg-card border-border text-foreground max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-red-600 dark:text-red-400">
+              <AlertTriangle className="h-5 w-5" />
+              Deactivate Your Account
+            </DialogTitle>
+            <DialogDescription className="text-muted-foreground">
+              Your account will be deactivated and you will be signed out
+              immediately. Your data will <strong>not</strong> be permanently
+              deleted. Type <strong>DEACTIVATE</strong> below to confirm.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2 py-2">
+            <Label htmlFor="confirm-deactivate">Confirmation</Label>
+            <Input
+              id="confirm-deactivate"
+              value={deactivateConfirmText}
+              onChange={(e) => setDeactivateConfirmText(e.target.value)}
+              placeholder="Type DEACTIVATE"
+            />
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setDeactivateOpen(false);
+                setDeactivateConfirmText("");
+              }}
+              disabled={deactivating}
+              className="cursor-pointer"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleDeactivateAccount}
+              disabled={
+                deactivating ||
+                deactivateConfirmText.trim().toUpperCase() !== "DEACTIVATE"
+              }
+              className="bg-red-600 hover:bg-red-700 text-white cursor-pointer"
+            >
+              {deactivating && (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              )}
+              Deactivate Account
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

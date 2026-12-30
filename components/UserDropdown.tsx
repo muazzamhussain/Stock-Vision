@@ -9,12 +9,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { LogOut, User as UserIcon } from "lucide-react";
-import { signOut } from "@/lib/actions/auth.actions";
 import { useState } from "react";
+import { LogoutConfirmDialog } from "@/components/LogoutConfirmDialog";
 
 const UserDropdown = ({
   user,
@@ -22,13 +21,8 @@ const UserDropdown = ({
   user: User;
   initialStocks: StockWithWatchlistStatus[];
 }) => {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
-
-  const handleSignOut = async () => {
-    await signOut();
-    router.push("/sign-in");
-  };
+  const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
 
   return (
     <>
@@ -94,7 +88,10 @@ const UserDropdown = ({
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem
-              onClick={handleSignOut}
+              onClick={() => {
+                setOpen(false);
+                setConfirmLogoutOpen(true);
+              }}
               className="text-red-600 dark:text-red-400 text-sm font-medium focus:bg-red-500/10 focus:text-red-600 dark:focus:text-red-400 transition-colors cursor-pointer"
             >
               <LogOut className="h-4 w-4 mr-2 text-red-600 dark:text-red-400" />
@@ -103,6 +100,11 @@ const UserDropdown = ({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      <LogoutConfirmDialog
+        open={confirmLogoutOpen}
+        onOpenChange={setConfirmLogoutOpen}
+      />
     </>
   );
 };
