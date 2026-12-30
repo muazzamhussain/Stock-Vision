@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTheme } from "next-themes";
 import TradingViewWidget from "@/components/TradingViewWidget";
 import WatchlistButton from "@/components/WatchlistButton";
 import ChartConfigPanel from "@/components/ChartConfigPanel";
@@ -31,6 +32,15 @@ export default function StockDetailClient({
   const [indicators, setIndicators] = useState<string[]>([]);
   const [isInWatchlist, setIsInWatchlist] = useState(initialIsInWatchlist);
   const [chartKey, setChartKey] = useState(0); // force remount if needed
+  const { resolvedTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const activeTheme: "dark" | "light" =
+    resolvedTheme === "light" ? "light" : "dark";
 
   useEffect(() => {
     const loadConfig = async () => {
@@ -126,14 +136,19 @@ export default function StockDetailClient({
 
           <SentimentCard symbol={normalizedSymbol} />
 
-          <TradingViewWidget
+          {/* <TradingViewWidget
             scriptUrl={`${scriptUrl}technical-analysis.js`}
             config={TECHNICAL_ANALYSIS_WIDGET_CONFIG(symbol)}
             height={400}
-          />
+          /> */}
 
           <div className="rounded-lg overflow-hidden min-h-[400px]">
-            <tv-company-profile symbol={normalizedSymbol} theme="dark" />
+            {mounted ? (
+              // @ts-expect-error TradingView web component accepts theme attribute
+              <tv-company-profile key={activeTheme} symbol={normalizedSymbol} theme={activeTheme} />
+            ) : (
+              <div className="h-[400px] w-full rounded-lg bg-muted animate-pulse" />
+            )}
           </div>
 
           <TradingViewWidget

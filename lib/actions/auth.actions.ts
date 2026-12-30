@@ -3,6 +3,10 @@
 import { auth } from "@/lib/better-auth/auth";
 import { inngest } from "@/lib/inngest/client";
 import { headers } from "next/headers";
+import { getClientIp, rateLimit } from "@/lib/rate-limit";
+import { logger } from "@/lib/logger";
+import { connectToDatabase } from "@/database/mongoose";
+import { EmailOtpModel } from "@/database/models/emailOtp.model";
 
 export const signUpWithEmail = async ({
   email,
@@ -13,17 +17,51 @@ export const signUpWithEmail = async ({
   riskTolerance,
   preferredIndustry,
 }: SignUpFormData) => {
+  const hdrs = await headers();
+  const ip = getClientIp(hdrs);
+  const requestId = hdrs.get("x-request-id") ?? undefined;
+
+  const limitResult = await rateLimit(`${ip}:${email.toLowerCase()}`, {
+    limit: 5,
+    windowMs: 15 * 60_000,
+    prefix: "auth-signup",
+  });
+  if (!limitResult.allowed) {
+    return {
+      success: false,
+      error: `Too many sign-up attempts. Please try again in ${limitResult.retryAfter} seconds.`,
+    };
+  }
+
   try {
+    const normalizedEmail = email.trim().toLowerCase();
+    await connectToDatabase();
+    const verifiedOtp = await EmailOtpModel.findOne({
+      email: normalizedEmail,
+      purpose: "signup",
+      verified: true,
+      expiresAt: { $gt: new Date() },
+    });
+
+    if (!verifiedOtp) {
+      return {
+        success: false,
+        error: "Please verify your email address with the OTP code first.",
+      };
+    }
+
     const response = await auth?.api.signUpEmail({
-      body: { email, password, name: fullName },
+      body: { email: normalizedEmail, password, name: fullName },
     });
 
     if (response) {
+      await EmailOtpModel.deleteMany({ email: normalizedEmail, purpose: "signup" });
       await inngest.send({
+        id: `user-created-${response.user.id}`,
         name: "app/user.created",
         data: {
           userId: response.user.id,
-          email,
+          email: normalizedEmail,
           name: fullName,
           country,
           investmentGoals,
@@ -34,12 +72,12 @@ export const signUpWithEmail = async ({
     }
 
     return { success: true, data: response };
-  } catch (e: any) {
-    console.error("Sign up failed", e);
+  } catch (e: unknown) {
+    logger.error("Sign up failed", { requestId, route: "signUpWithEmail", error: e });
 
-    // ✅ Better Auth returns structured errors
-    const status = e?.status || e?.statusCode;
-    const message = e?.body?.message || e?.message || "";
+    const err = e as { status?: number; statusCode?: number; body?: { message?: string }; message?: string };
+    const status = err?.status || err?.statusCode;
+    const message = err?.body?.message || err?.message || "";
 
     if (
       status === 422 ||
@@ -61,6 +99,22 @@ export const signUpWithEmail = async ({
 };
 
 export const signInWithEmail = async ({ email, password }: SignInFormData) => {
+  const hdrs = await headers();
+  const ip = getClientIp(hdrs);
+  const requestId = hdrs.get("x-request-id") ?? undefined;
+
+  const limitResult = await rateLimit(`${ip}:${email.toLowerCase()}`, {
+    limit: 10,
+    windowMs: 15 * 60_000,
+    prefix: "auth-signin",
+  });
+  if (!limitResult.allowed) {
+    return {
+      success: false,
+      error: `Too many sign-in attempts. Please try again in ${limitResult.retryAfter} seconds.`,
+    };
+  }
+
   try {
     const response = await auth?.api.signInEmail({ body: { email, password } });
 
@@ -72,11 +126,12 @@ export const signInWithEmail = async ({ email, password }: SignInFormData) => {
     }
 
     return { success: true, data: response };
-  } catch (e: any) {
-    console.error("Sign in failed", e);
+  } catch (e: unknown) {
+    logger.error("Sign in failed", { requestId, route: "signInWithEmail", error: e });
 
-    const message = e?.body?.message || e?.message || "";
-    const status = e?.status || e?.statusCode;
+    const err = e as { status?: number; statusCode?: number; body?: { message?: string }; message?: string };
+    const message = err?.body?.message || err?.message || "";
+    const status = err?.status || err?.statusCode;
 
     if (
       status === 401 ||
@@ -100,12 +155,28 @@ export const signOut = async () => {
   try {
     await auth?.api.signOut({ headers: await headers() });
   } catch (e) {
-    console.log("Sign out failed", e);
+    logger.error("Sign out failed", { route: "signOut", error: e });
     return { success: false, error: "Sign out failed" };
   }
 };
 
 export const sendForgotPassword = async (email: string) => {
+  const hdrs = await headers();
+  const ip = getClientIp(hdrs);
+  const requestId = hdrs.get("x-request-id") ?? undefined;
+
+  const limitResult = await rateLimit(`${ip}:${email.toLowerCase()}`, {
+    limit: 5,
+    windowMs: 15 * 60_000,
+    prefix: "auth-forgot",
+  });
+  if (!limitResult.allowed) {
+    return {
+      success: false,
+      error: `Too many requests. Please try again in ${limitResult.retryAfter} seconds.`,
+    };
+  }
+
   try {
     await auth?.api.requestPasswordReset({
       body: {
@@ -115,17 +186,21 @@ export const sendForgotPassword = async (email: string) => {
     });
     return { success: true };
   } catch (error) {
-    console.log("Send Forgot Password error:", error);
+    logger.error("Send forgot password failed", {
+      requestId,
+      route: "sendForgotPassword",
+      error,
+    });
     return { success: false, error: "Forgot password failed" };
   }
 };
 
 export const resetPassword = async (token: string, newPassword: string) => {
   try {
-    await auth?.api.resetPassword({ body: { token, newPassword }, });
-    return {success:true}
+    await auth?.api.resetPassword({ body: { token, newPassword } });
+    return { success: true };
   } catch (error) {
-    console.log("Reset password failed", error)
-    return {success:false, error: "Reset password failed"}
+    logger.error("Reset password failed", { route: "resetPassword", error });
+    return { success: false, error: "Reset password failed" };
   }
 };

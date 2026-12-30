@@ -2,18 +2,20 @@
 
 import { connectToDatabase } from '@/database/mongoose';
 import { ChartConfig } from '@/database/models/chartConfig.model';
-import { auth } from '@/lib/better-auth/auth';
-import { headers } from 'next/headers';
+import { getSessionCached } from '@/lib/auth-cache';
+import { logger } from '@/lib/logger';
 
 async function getCurrentUser() {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getSessionCached();
   return session?.user ?? null;
 }
 
 export const saveChartConfig = async (
   symbol: string,
   indicators: string[],
-  notes: string
+  notes: string,
+  timeframe: string = '1D',
+  activeIndicators?: string[]
 ) => {
   const user = await getCurrentUser();
   if (!user?.email) {
@@ -32,6 +34,8 @@ export const saveChartConfig = async (
       { userId: user.id, symbol: normalizedSymbol },
       {
         indicators,
+        activeIndicators: activeIndicators ?? indicators,
+        timeframe,
         notes,
         updatedAt: new Date(),
       },
@@ -44,7 +48,7 @@ export const saveChartConfig = async (
 
     return { success: true, config: result };
   } catch (err) {
-    console.error('saveChartConfig error:', err);
+    logger.error('saveChartConfig error', { route: 'saveChartConfig', error: err });
     return { success: false, error: 'Could not save chart configuration.' };
   }
 };
@@ -69,7 +73,7 @@ export const getChartConfig = async (symbol: string) => {
 
     return config;
   } catch (err) {
-    console.error('getChartConfig error:', err);
+    logger.error('getChartConfig error', { route: 'getChartConfig', error: err });
     return null;
   }
 };

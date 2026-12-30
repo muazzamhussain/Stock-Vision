@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { deleteAlert, updateAlert } from "@/lib/actions/alert.actions";
 import { Button } from "@/components/ui/button";
@@ -21,26 +22,38 @@ import {
 } from "@/components/ui/select";
 import { SquarePen, Trash2, Loader2 } from "lucide-react";
 
-const AlertsList = ({ alerts }: { alerts: any[] }) => {
+interface AlertItem {
+  _id: string;
+  symbol: string;
+  company: string;
+  targetPrice: number;
+  condition: "above" | "below" | string;
+  isTriggered: boolean;
+}
+
+const AlertsList = ({ alerts }: { alerts: AlertItem[] }) => {
   const [deleting, setDeleting] = useState<string | null>(null);
 
-  // Current prices state
-  const [currentPrices, setCurrentPrices] = useState<Record<string, number>>({});
+  const [currentPrices, setCurrentPrices] = useState<Record<string, number>>(
+    {},
+  );
   const [loadingPrices, setLoadingPrices] = useState(true);
 
-  // Edit state
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTargetPrice, setEditTargetPrice] = useState<string>("");
-  const [editCondition, setEditCondition] = useState<"above" | "below">("above");
-  const [editStatus, setEditStatus] = useState<"active" | "triggered">("active");
+  const [editCondition, setEditCondition] = useState<"above" | "below">(
+    "above",
+  );
+  const [editStatus, setEditStatus] = useState<"active" | "triggered">(
+    "active",
+  );
   const [pendingEdit, setPendingEdit] = useState(false);
 
   const editingAlert = useMemo(
     () => alerts.find((a) => a._id === editingId) || null,
-    [alerts, editingId]
+    [alerts, editingId],
   );
 
-  // Fetch current prices via our own API route
   useEffect(() => {
     if (alerts.length === 0) {
       setLoadingPrices(false);
@@ -53,24 +66,20 @@ const AlertsList = ({ alerts }: { alerts: any[] }) => {
       setLoadingPrices(true);
       const prices: Record<string, number> = {};
 
-      // Fetch sequentially with a small delay to avoid rate limits
       for (const symbol of uniqueSymbols) {
         try {
           const res = await fetch(
-            `/api/stock-quote?symbol=${encodeURIComponent(symbol)}`
+            `/api/stock-quote?symbol=${encodeURIComponent(symbol)}`,
           );
           const data = await res.json();
 
           if (res.ok && data.currentPrice) {
             prices[symbol] = data.currentPrice;
-          } else {
-            console.warn(`No price for ${symbol}:`, data.error);
           }
-        } catch (e) {
-          console.error(`Failed to fetch quote for ${symbol}:`, e);
+        } catch {
+          // Keep UI usable if quote request fails
         }
 
-        // Small delay between requests to respect rate limits
         if (uniqueSymbols.length > 1) {
           await new Promise((resolve) => setTimeout(resolve, 300));
         }
@@ -80,26 +89,29 @@ const AlertsList = ({ alerts }: { alerts: any[] }) => {
       setLoadingPrices(false);
     };
 
-    fetchPrices();
+    void fetchPrices();
 
-    // Refresh prices every 60 seconds
-    const interval = setInterval(fetchPrices, 60000);
+    const interval = setInterval(() => void fetchPrices(), 60000);
     return () => clearInterval(interval);
   }, [alerts]);
 
-  // Helper to determine price color relative to target
-  const getPriceColor = (alert: any, currentPrice: number | undefined) => {
-    if (!currentPrice) return "text-gray-400";
+  const getPriceColor = (
+    alert: AlertItem,
+    currentPrice: number | undefined,
+  ) => {
+    if (!currentPrice) return "text-muted-foreground";
 
     if (alert.condition === "above") {
-      return currentPrice >= alert.targetPrice ? "text-green-400" : "text-red-400";
-    } else {
-      return currentPrice <= alert.targetPrice ? "text-green-400" : "text-red-400";
+      return currentPrice >= alert.targetPrice
+        ? "text-green-600 dark:text-green-400"
+        : "text-red-600 dark:text-red-400";
     }
+    return currentPrice <= alert.targetPrice
+      ? "text-green-600 dark:text-green-400"
+      : "text-red-600 dark:text-red-400";
   };
 
-  // Helper to calculate price difference
-  const getPriceDiff = (alert: any, currentPrice: number | undefined) => {
+  const getPriceDiff = (alert: AlertItem, currentPrice: number | undefined) => {
     if (!currentPrice) return null;
 
     const diff = currentPrice - alert.targetPrice;
@@ -129,7 +141,7 @@ const AlertsList = ({ alerts }: { alerts: any[] }) => {
     }
   };
 
-  const openEdit = (alert: any) => {
+  const openEdit = (alert: AlertItem) => {
     setEditingId(alert._id);
     setEditTargetPrice(String(alert.targetPrice ?? ""));
     setEditCondition(alert.condition === "below" ? "below" : "above");
@@ -149,7 +161,12 @@ const AlertsList = ({ alerts }: { alerts: any[] }) => {
         return;
       }
 
-      const result = await updateAlert(editingId, price, editCondition, editStatus);
+      const result = await updateAlert(
+        editingId,
+        price,
+        editCondition,
+        editStatus,
+      );
       if (result.success) {
         toast.success("Alert updated successfully.");
         setEditingId(null);
@@ -166,9 +183,9 @@ const AlertsList = ({ alerts }: { alerts: any[] }) => {
 
   if (alerts.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-white/15 bg-white/5 p-10 text-center">
-        <p className="text-lg text-white">No alerts yet</p>
-        <p className="mt-2 text-gray-400">
+      <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center">
+        <p className="text-lg font-medium text-foreground">No alerts yet</p>
+        <p className="mt-2 text-sm text-muted-foreground">
           Set alerts from your watchlist to get notified when prices hit your
           targets.
         </p>
@@ -178,9 +195,128 @@ const AlertsList = ({ alerts }: { alerts: any[] }) => {
 
   return (
     <>
-      <div className="rounded-2xl border border-white/10 bg-white/5 overflow-hidden overflow-x-auto">
-        {/* Table Header */}
-        <div className="grid grid-cols-8 gap-4 px-6 py-4 border-b border-white/10 bg-white/10 text-sm font-medium text-gray-300 min-w-[800px]">
+      {/* Mobile / Small Device Card Layout */}
+      <div className="space-y-3 md:hidden">
+        {alerts.map((alert) => {
+          const currentPrice = currentPrices[alert.symbol];
+          const priceDiff = getPriceDiff(alert, currentPrice);
+
+          return (
+            <div
+              key={alert._id}
+              className="rounded-xl border border-border bg-card p-4 shadow-sm space-y-3"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <Link
+                    href={`/stocks/${alert.symbol}`}
+                    className="text-base font-bold text-foreground hover:text-yellow-600 dark:hover:text-yellow-400 transition-colors"
+                  >
+                    {alert.symbol}
+                  </Link>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {alert.company}
+                  </p>
+                </div>
+                <span
+                  className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                    alert.isTriggered
+                      ? "bg-muted text-muted-foreground"
+                      : "bg-green-500/15 text-green-700 dark:text-green-400"
+                  }`}
+                >
+                  {alert.isTriggered ? "Triggered" : "Active"}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 rounded-lg border border-border bg-muted/40 p-3">
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Current
+                  </p>
+                  <div
+                    className={`mt-0.5 text-base font-semibold ${getPriceColor(alert, currentPrice)}`}
+                  >
+                    {loadingPrices ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                    ) : currentPrice !== undefined ? (
+                      `$${currentPrice.toFixed(2)}`
+                    ) : (
+                      <span className="text-muted-foreground">N/A</span>
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Target ({alert.condition === "above" ? "↑" : "↓"})
+                  </p>
+                  <p className="mt-0.5 text-base font-semibold text-yellow-600 dark:text-yellow-400">
+                    ${alert.targetPrice.toFixed(2)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <div className="text-xs">
+                  {loadingPrices ? (
+                    <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
+                  ) : priceDiff ? (
+                    <span
+                      className={`font-medium ${
+                        priceDiff.isPositive
+                          ? "text-green-600 dark:text-green-400"
+                          : "text-red-600 dark:text-red-400"
+                      }`}
+                    >
+                      {priceDiff.isPositive ? "+" : "-"}${priceDiff.diff} (
+                      {priceDiff.isPositive ? "+" : "-"}
+                      {priceDiff.percentage}%)
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">
+                      {alert.condition === "above"
+                        ? "Trigger above target"
+                        : "Trigger below target"}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openEdit(alert)}
+                    disabled={deleting === alert._id}
+                    aria-label={`Edit alert for ${alert.symbol}`}
+                    className="h-9 px-3 cursor-pointer"
+                  >
+                    <SquarePen className="h-4 w-4 mr-1.5" />
+                    Edit
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleDelete(alert._id)}
+                    disabled={deleting === alert._id}
+                    aria-label={`Delete alert for ${alert.symbol}`}
+                    className="h-9 w-9 p-0 text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
+                  >
+                    {deleting === alert._id ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Trash2 className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop Table Layout */}
+      <div className="hidden md:block rounded-2xl border border-border bg-card overflow-hidden overflow-x-auto shadow-sm">
+        <div className="grid grid-cols-8 gap-4 px-6 py-4 border-b border-border bg-muted/50 text-sm font-medium text-muted-foreground min-w-[760px]">
           <div>Symbol</div>
           <div>Company</div>
           <div>Current</div>
@@ -191,7 +327,6 @@ const AlertsList = ({ alerts }: { alerts: any[] }) => {
           <div className="text-right">Action</div>
         </div>
 
-        {/* Table Rows */}
         {alerts.map((alert) => {
           const currentPrice = currentPrices[alert.symbol];
           const priceDiff = getPriceDiff(alert, currentPrice);
@@ -199,76 +334,81 @@ const AlertsList = ({ alerts }: { alerts: any[] }) => {
           return (
             <div
               key={alert._id}
-              className="grid grid-cols-8 gap-4 px-6 py-4 border-b border-white/5 items-center hover:bg-white/5 transition min-w-[800px]"
+              className="grid grid-cols-8 gap-4 px-6 py-4 border-b last:border-b-0 border-border items-center hover:bg-muted/30 transition min-w-[760px]"
             >
-              {/* Symbol */}
-              <div className="font-semibold text-white">{alert.symbol}</div>
+              <div className="font-semibold text-foreground">
+                <Link
+                  href={`/stocks/${alert.symbol}`}
+                  className="hover:text-yellow-600 dark:hover:text-yellow-400 transition-colors"
+                >
+                  {alert.symbol}
+                </Link>
+              </div>
 
-              {/* Company */}
-              <div className="text-gray-400 truncate">{alert.company}</div>
+              <div className="text-muted-foreground truncate">
+                {alert.company}
+              </div>
 
-              {/* Current Price */}
               <div
                 className={`font-medium ${getPriceColor(alert, currentPrice)}`}
               >
                 {loadingPrices ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-gray-500" />
+                  <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                 ) : currentPrice !== undefined ? (
                   `$${currentPrice.toFixed(2)}`
                 ) : (
-                  <span className="text-gray-500">N/A</span>
+                  <span className="text-muted-foreground">N/A</span>
                 )}
               </div>
 
-              {/* Target Price */}
-              <div className="text-yellow-400 font-medium">
+              <div className="text-yellow-600 dark:text-yellow-400 font-medium">
                 ${alert.targetPrice.toFixed(2)}
               </div>
 
-              {/* Difference */}
               <div className="text-sm">
                 {loadingPrices ? (
-                  <Loader2 className="h-3 w-3 animate-spin text-gray-500" />
+                  <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
                 ) : priceDiff ? (
                   <span
                     className={
-                      priceDiff.isPositive ? "text-green-400" : "text-red-400"
+                      priceDiff.isPositive
+                        ? "text-green-600 dark:text-green-400"
+                        : "text-red-600 dark:text-red-400"
                     }
                   >
                     {priceDiff.isPositive ? "+" : "-"}${priceDiff.diff}
                     <br />
-                    <span className="text-xs opacity-70">
+                    <span className="text-xs opacity-75">
                       {priceDiff.isPositive ? "+" : "-"}
                       {priceDiff.percentage}%
                     </span>
                   </span>
                 ) : (
-                  <span className="text-gray-500">—</span>
+                  <span className="text-muted-foreground">—</span>
                 )}
               </div>
 
-              {/* Condition */}
-              <div className="text-gray-200">
+              <div className="text-foreground">
                 {alert.condition === "above" ? "↑ Above" : "↓ Below"}
               </div>
 
-              {/* Status */}
               <div
                 className={
-                  alert.isTriggered ? "text-gray-500" : "text-green-400"
+                  alert.isTriggered
+                    ? "text-muted-foreground"
+                    : "text-green-600 dark:text-green-400 font-medium"
                 }
               >
                 {alert.isTriggered ? "Triggered" : "Active"}
               </div>
 
-              {/* Actions */}
               <div className="text-right flex items-center justify-end gap-2">
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => openEdit(alert)}
                   disabled={deleting === alert._id}
-                  className="text-blue-400 hover:text-blue-300 hover:bg-blue-500/10 cursor-pointer"
+                  className="text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 cursor-pointer"
                 >
                   <SquarePen className="h-4 w-4" />
                 </Button>
@@ -278,7 +418,7 @@ const AlertsList = ({ alerts }: { alerts: any[] }) => {
                   size="sm"
                   onClick={() => handleDelete(alert._id)}
                   disabled={deleting === alert._id}
-                  className="text-red-400 hover:text-red-300 hover:bg-red-500/10 cursor-pointer"
+                  className="text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
                 >
                   {deleting === alert._id ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -297,17 +437,16 @@ const AlertsList = ({ alerts }: { alerts: any[] }) => {
         open={!!editingId}
         onOpenChange={(open) => !open && setEditingId(null)}
       >
-        <DialogContent className="bg-gray-800 border-gray-600 text-gray-400 max-w-md">
+        <DialogContent className="bg-card border-border text-foreground max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-xl font-semibold text-white">
+            <DialogTitle className="text-xl font-semibold text-foreground">
               Edit Alert {editingAlert ? `for ${editingAlert.symbol}` : ""}
             </DialogTitle>
 
-            {/* Current price in edit dialog */}
             {editingAlert && currentPrices[editingAlert.symbol] !== undefined && (
-              <p className="text-sm text-gray-400 mt-1">
+              <p className="text-sm text-muted-foreground mt-1">
                 Current price:{" "}
-                <span className="text-green-400 font-medium">
+                <span className="text-green-600 dark:text-green-400 font-medium">
                   ${currentPrices[editingAlert.symbol].toFixed(2)}
                 </span>
               </p>
@@ -316,9 +455,7 @@ const AlertsList = ({ alerts }: { alerts: any[] }) => {
 
           <form onSubmit={submitEdit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="editTargetPrice" className="text-gray-400">
-                Target Price ($)
-              </Label>
+              <Label htmlFor="editTargetPrice">Target Price ($)</Label>
               <Input
                 id="editTargetPrice"
                 type="number"
@@ -327,15 +464,13 @@ const AlertsList = ({ alerts }: { alerts: any[] }) => {
                 placeholder="Enter target price"
                 value={editTargetPrice}
                 onChange={(e) => setEditTargetPrice(e.target.value)}
-                className="bg-gray-700 border-gray-600 text-white placeholder:text-gray-500"
                 required
               />
 
-              {/* Live difference preview */}
               {editingAlert &&
                 currentPrices[editingAlert.symbol] !== undefined &&
                 editTargetPrice && (
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-muted-foreground">
                     {(() => {
                       const cp = currentPrices[editingAlert.symbol];
                       const tp = parseFloat(editTargetPrice);
@@ -345,7 +480,9 @@ const AlertsList = ({ alerts }: { alerts: any[] }) => {
                       return (
                         <span
                           className={
-                            diff >= 0 ? "text-green-400" : "text-red-400"
+                            diff >= 0
+                              ? "text-green-600 dark:text-green-400"
+                              : "text-red-600 dark:text-red-400"
                           }
                         >
                           Current is {diff >= 0 ? "+" : ""}${diff.toFixed(2)} (
@@ -359,43 +496,33 @@ const AlertsList = ({ alerts }: { alerts: any[] }) => {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="editCondition" className="text-gray-400">
-                Condition
-              </Label>
+              <Label htmlFor="editCondition">Condition</Label>
               <Select
                 value={editCondition}
-                onValueChange={(v) => setEditCondition(v as any)}
+                onValueChange={(v) => setEditCondition(v as "above" | "below")}
               >
-                <SelectTrigger className="bg-gray-700 border-gray-600 text-white">
+                <SelectTrigger>
                   <SelectValue placeholder="Select condition" />
                 </SelectTrigger>
-                <SelectContent className="bg-gray-700 border-gray-600 text-white">
-                  <SelectItem value="above" className="focus:bg-gray-600">
-                    Price goes above target
-                  </SelectItem>
-                  <SelectItem value="below" className="focus:bg-gray-600">
-                    Price drops below target
-                  </SelectItem>
+                <SelectContent>
+                  <SelectItem value="above">Price goes above target</SelectItem>
+                  <SelectItem value="below">Price drops below target</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="editStatus" className="text-gray-400">
-                Status
-              </Label>
+              <Label htmlFor="editStatus">Status</Label>
               <Select
                 value={editStatus}
-                onValueChange={(v) => setEditStatus(v as any)}
+                onValueChange={(v) => setEditStatus(v as "active" | "triggered")}
               >
-                <SelectTrigger className="bg-gray-700 border-gray-600 text-white">
+                <SelectTrigger>
                   <SelectValue placeholder="Select status" />
                 </SelectTrigger>
-                <SelectContent className="bg-gray-700 border-gray-600 text-white">
-                  <SelectItem value="active" className="focus:bg-gray-600">
-                    Active
-                  </SelectItem>
-                  <SelectItem value="triggered" className="focus:bg-gray-600">
+                <SelectContent>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="triggered">
                     Non active (triggered)
                   </SelectItem>
                 </SelectContent>

@@ -3,14 +3,13 @@
 import { connectToDatabase } from "@/database/mongoose";
 import PriceAlertModel from "@/database/models/priceAlert.model";
 import type { PriceAlert } from "@/database/models/priceAlert.model";
-import { auth } from "@/lib/better-auth/auth";
-import { headers } from "next/headers";
-import { inngest } from "@/lib/inngest/client";
+import { getSessionCached } from "@/lib/auth-cache";
 import { revalidatePath } from "next/cache";
 import { Types } from "mongoose";
+import { logger } from "@/lib/logger";
 
 async function getCurrentUser() {
-  const session = await auth?.api.getSession({ headers: await headers() });
+  const session = await getSessionCached();
   return session?.user ?? null;
 }
 
@@ -51,7 +50,7 @@ export const createAlert = async (
 
     return { success: true, alert };
   } catch (err) {
-    console.error("createAlert error:", err);
+    logger.error("createAlert error", { route: "createAlert", error: err });
     return { success: false, error: "Could not create price alert." };
   }
 };
@@ -78,7 +77,7 @@ export const deleteAlert = async (alertId: string) => {
 
     return { success: true };
   } catch (err) {
-    console.error("deleteAlert error:", err);
+    logger.error("deleteAlert error", { route: "deleteAlert", error: err });
     return { success: false, error: "Could not delete price alert." };
   }
 };
@@ -97,7 +96,7 @@ export const getUserAlerts = async () => {
 
     return alerts;
   } catch (err) {
-    console.error("getUserAlerts error:", err);
+    logger.error("getUserAlerts error", { route: "getUserAlerts", error: err });
     return [];
   }
 };
@@ -112,7 +111,7 @@ export const markAlertTriggered = async (alertId: string) => {
 
     return result.modifiedCount > 0;
   } catch (err) {
-    console.error("markAlertTriggered error:", err);
+    logger.error("markAlertTriggered error", { route: "markAlertTriggered", error: err });
     return false;
   }
 };
@@ -147,7 +146,7 @@ export const getUntriggeredAlerts = async (): Promise<PriceAlert[]> => {
       createdAt: alert.createdAt,
     }));
   } catch (err) {
-    console.error("getUntriggeredAlerts error:", err);
+    logger.error("getUntriggeredAlerts error", { route: "getUntriggeredAlerts", error: err });
     return [];
   }
 };
@@ -158,6 +157,11 @@ export const updateAlert = async (
   condition: "above" | "below",
   status: "active" | "triggered"
 ) => {
+  const user = await getCurrentUser();
+  if (!user?.email) {
+    return { success: false, error: "Please sign in to update alerts." };
+  }
+
   try {
     if (!alertId) {
       return { success: false, error: "Invalid alert ID." };
@@ -179,8 +183,8 @@ export const updateAlert = async (
 
     await connectToDatabase();
 
-    const updatedAlert = await PriceAlertModel.findByIdAndUpdate(
-      alertId,
+    const updatedAlert = await PriceAlertModel.findOneAndUpdate(
+      { _id: alertId, userId: user.id },
       {
         targetPrice,
         condition,
@@ -200,7 +204,7 @@ export const updateAlert = async (
 
     return { success: true, alert: JSON.parse(JSON.stringify(updatedAlert)) };
   } catch (error) {
-    console.error("updateAlert error:", error);
+    logger.error("updateAlert error", { route: "updateAlert", error });
     return { success: false, error: "Failed to update alert." };
   }
 };

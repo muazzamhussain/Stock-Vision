@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-const forgotPasswordPage = () => {
+const ForgotPasswordPage = () => {
   const {
     register,
     handleSubmit,
@@ -82,4 +82,4 @@ const forgotPasswordPage = () => {
   );
 };
 
-export default forgotPasswordPage;
+export default ForgotPasswordPage;

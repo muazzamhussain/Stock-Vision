@@ -1,41 +1,64 @@
-'use client'
+"use client";
 
-import {NAV_ITEMS} from "@/lib/constants";
 import Link from "next/link";
-import {usePathname} from "next/navigation";
+import { usePathname } from "next/navigation";
 import SearchCommand from "@/components/SearchCommand";
 
-const NavItems = ({initialStocks, onItemClick}: { initialStocks: StockWithWatchlistStatus[]; onItemClick?: () => void }) => {
-    const pathname = usePathname()
+const PRIMARY_LINKS = [
+  { href: "/", label: "Dashboard" },
+  { href: "/screener", label: "Screener" },
+  { href: "/watchlist", label: "Watchlist" },
+  { href: "/alerts", label: "Alerts" },
+];
 
-    const isActive = (path: string) => {
-        if (path === '/') return pathname === '/';
+const NavItems = ({
+  initialStocks,
+  onItemClick,
+  hideSearch = false,
+}: {
+  initialStocks: StockWithWatchlistStatus[];
+  onItemClick?: () => void;
+  hideSearch?: boolean;
+}) => {
+  const pathname = usePathname();
 
-        return pathname.startsWith(path);
-    }
+  const isActive = (path: string) => {
+    if (path === "/") return pathname === "/";
+    return pathname.startsWith(path);
+  };
 
-    return (
-        <ul className="flex flex-col sm:flex-row p-2 gap-3 sm:gap-10 font-medium">
-            {NAV_ITEMS.map(({ href, label }) => {
-                if(href === '/search') return (
-                    <li key="search-trigger">
-                        <SearchCommand
-                            renderAs="text"
-                            label="Search"
-                            initialStocks={initialStocks}
-                        />
-                    </li>
-                )
+  return (
+    <ul className="flex flex-col sm:flex-row sm:items-center p-1 gap-1 sm:gap-2 font-medium">
+      {PRIMARY_LINKS.map(({ href, label }) => {
+        const active = isActive(href);
+        return (
+          <li key={href}>
+            <Link
+              href={href}
+              aria-current={active ? "page" : undefined}
+              onClick={onItemClick}
+              className={`inline-flex w-full sm:w-auto min-h-[40px] items-center rounded-lg px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                active
+                  ? "bg-muted text-foreground font-semibold underline decoration-yellow-600 dark:decoration-yellow-400 underline-offset-8 decoration-2"
+                  : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+              }`}
+            >
+              {label}
+            </Link>
+          </li>
+        );
+      })}
+      {!hideSearch && (
+        <li className="hidden sm:block ml-1">
+          <SearchCommand
+            renderAs="text"
+            label="Search"
+            initialStocks={initialStocks}
+          />
+        </li>
+      )}
+    </ul>
+  );
+};
 
-                return <li key={href}>
-                    <Link href={href} className={`hover:text-yellow-500 transition-colors ${
-                        isActive(href) ? 'text-gray-100' : ''
-                    }`} onClick={onItemClick}>
-                        {label}
-                    </Link>
-                </li>
-            })}
-        </ul>
-    )
-}
-export default NavItems
+export default NavItems;

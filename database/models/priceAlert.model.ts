@@ -1,5 +1,24 @@
 import { Schema, model, models, type Document } from "mongoose";
 
+export type AlertCondition =
+  | "above"
+  | "below"
+  | "percent_change"
+  | "rsi_threshold"
+  | "volume_spike"
+  | "week_52_high"
+  | "week_52_low";
+
+export const ALERT_CONDITIONS: AlertCondition[] = [
+  "above",
+  "below",
+  "percent_change",
+  "rsi_threshold",
+  "volume_spike",
+  "week_52_high",
+  "week_52_low",
+];
+
 // Plain TypeScript type for Inngest and lean query results
 export interface PriceAlert {
   _id: string;
@@ -7,7 +26,9 @@ export interface PriceAlert {
   symbol: string;
   company: string;
   targetPrice: number;
-  condition: "above" | "below";
+  condition: AlertCondition;
+  thresholdValue?: number;
+  lookbackPeriod?: string;
   isTriggered: boolean;
   createdAt: Date;
 }
@@ -18,12 +39,13 @@ export interface PriceAlertDocument extends Document {
   symbol: string;
   company: string;
   targetPrice: number;
-  condition: "above" | "below";
+  condition: AlertCondition;
+  thresholdValue?: number;
+  lookbackPeriod?: string;
   isTriggered: boolean;
   createdAt: Date;
 }
 
-// Mongoose schema
 const PriceAlertSchema = new Schema<PriceAlertDocument>(
   {
     userId: {
@@ -49,7 +71,16 @@ const PriceAlertSchema = new Schema<PriceAlertDocument>(
     condition: {
       type: String,
       required: true,
-      enum: ["above", "below"],
+      enum: ALERT_CONDITIONS,
+    },
+    thresholdValue: {
+      type: Number,
+      required: false,
+    },
+    lookbackPeriod: {
+      type: String,
+      required: false,
+      trim: true,
     },
     isTriggered: {
       type: Boolean,
@@ -62,14 +93,12 @@ const PriceAlertSchema = new Schema<PriceAlertDocument>(
   },
   {
     timestamps: false,
-  }
+  },
 );
 
-// Indexes for efficient querying
 PriceAlertSchema.index({ isTriggered: 1 });
 PriceAlertSchema.index({ userId: 1, symbol: 1 });
 
-// Prevent model recompilation during Next.js hot reload
 const PriceAlertModel =
   models.PriceAlert ||
   model<PriceAlertDocument>("PriceAlert", PriceAlertSchema);

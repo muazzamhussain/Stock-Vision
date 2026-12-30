@@ -5,13 +5,29 @@ import { useEffect, useRef } from "react";
 const useTradingViewWidget = (
   scriptUrl: string,
   config: Record<string, unknown>,
-  height: number | string = 600
+  height: number | string = 600,
 ) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const prevConfigRef = useRef<string>("");
+  const prevKeyRef = useRef<string>("");
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+
+    const serializedConfig = JSON.stringify(config);
+    const nextKey = `${scriptUrl}|${String(height)}`;
+
+    if (
+      container.dataset.loaded === "true" &&
+      prevKeyRef.current === nextKey &&
+      prevConfigRef.current === serializedConfig
+    ) {
+      return;
+    }
+
+    prevKeyRef.current = nextKey;
+    prevConfigRef.current = serializedConfig;
 
     const resolvedHeight =
       typeof height === "number" ? `${height}px` : height;
@@ -21,27 +37,22 @@ const useTradingViewWidget = (
         ? height
         : Number.parseInt(height, 10) || 600;
 
-    // ✅ Important: clear old widget so height can update
     container.innerHTML = "";
     delete container.dataset.loaded;
 
-    // ✅ Set container size dynamically
     container.style.width = "100%";
     container.style.height = resolvedHeight;
 
-    // Widget placeholder
     const widget = document.createElement("div");
     widget.className = "tradingview-widget-container__widget";
     widget.style.width = "100%";
     widget.style.height = "100%";
 
-    // Script
     const script = document.createElement("script");
     script.src = scriptUrl;
     script.async = true;
     script.type = "text/javascript";
 
-    // ✅ Override config height here
     script.innerHTML = JSON.stringify({
       ...config,
       width: "100%",
@@ -58,7 +69,7 @@ const useTradingViewWidget = (
         delete container.dataset.loaded;
       }
     };
-  }, [scriptUrl, height, JSON.stringify(config)]);
+  }, [scriptUrl, height, config]);
 
   return containerRef;
 };

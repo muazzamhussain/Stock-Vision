@@ -284,7 +284,7 @@ const ComparePage = () => {
                         key={stock.symbol}
                         className="px-4 py-3 text-sm text-gray-300 text-center"
                       >
-                        {row.format(stock[row.key as keyof typeof stock])}
+                        {(row.format as (val: unknown) => string)(stock[row.key as keyof typeof stock])}
                       </td>
                     ))}
                   </tr>

@@ -2,11 +2,11 @@
 
 import { connectToDatabase } from '@/database/mongoose';
 import { Watchlist } from '@/database/models/watchlist.model';
-import { auth } from '@/lib/better-auth/auth';
-import { headers } from 'next/headers';
+import { getSessionCached } from '@/lib/auth-cache';
+import { logger } from '@/lib/logger';
 
 async function getCurrentUser() {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getSessionCached();
   return session?.user ?? null;
 }
 
@@ -23,7 +23,7 @@ async function getUserIdFromEmail(email: string): Promise<string | null> {
 
     return (user.id as string) || String(user._id || '');
   } catch (err) {
-    console.error('getUserIdFromEmail error:', err);
+    logger.error('getUserIdFromEmail error', { error: err });
     return null;
   }
 }
@@ -38,7 +38,7 @@ export async function getWatchlistSymbolsByEmail(email: string): Promise<string[
     const items = await Watchlist.find({ userId }, { symbol: 1 }).lean();
     return items.map((item) => String(item.symbol));
   } catch (err) {
-    console.error('getWatchlistSymbolsByEmail error:', err);
+    logger.error('getWatchlistSymbolsByEmail error', { error: err });
     return [];
   }
 }
@@ -70,7 +70,7 @@ export async function addToWatchlist(symbol: string, company?: string) {
 
     return { success: true, symbol: normalizedSymbol, added: true };
   } catch (err) {
-    console.error('addToWatchlist error:', err);
+    logger.error('addToWatchlist error', { symbol: normalizedSymbol, error: err });
     return { success: false, error: 'Could not add stock to watchlist.' };
   }
 }
@@ -95,7 +95,7 @@ export async function removeFromWatchlist(symbol: string) {
     await Watchlist.deleteOne({ userId, symbol: normalizedSymbol });
     return { success: true, symbol: normalizedSymbol, added: false };
   } catch (err) {
-    console.error('removeFromWatchlist error:', err);
+    logger.error('removeFromWatchlist error', { symbol: normalizedSymbol, error: err });
     return { success: false, error: 'Could not remove stock from watchlist.' };
   }
 }

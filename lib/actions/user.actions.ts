@@ -2,6 +2,7 @@
 'use server';
 
 import { getSubscribedUsers } from '@/lib/actions/emailPreferences.actions';
+import { logger } from '@/lib/logger';
 
 export const getAllUsersForNewsEmail = async () => {
   try {
@@ -17,7 +18,7 @@ export const getAllUsersForNewsEmail = async () => {
       }));
 
   } catch (error) {
-    console.error('Error fetching subscribed users for news email:', error);
+    logger.error('Error fetching subscribed users for news email', { error });
     return [];
   }
 };

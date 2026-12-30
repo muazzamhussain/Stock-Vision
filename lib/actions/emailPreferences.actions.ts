@@ -2,7 +2,7 @@
 
 import { connectToDatabase } from "@/database/mongoose";
 import { EmailPreferences } from "@/database/models/emailPreferences.model";
-import mongoose from "mongoose";
+import { logger } from "@/lib/logger";
 import crypto from "crypto";
 
 export const getOrCreateEmailPreferences = async (
@@ -26,7 +26,7 @@ export const getOrCreateEmailPreferences = async (
 
     return prefs;
   } catch (err) {
-    console.error("getOrCreateEmailPreferences error:", err);
+    logger.error("getOrCreateEmailPreferences error", { error: err });
     return null;
   }
 };
@@ -37,7 +37,7 @@ export const getEmailPreferencesByUserId = async (userId: string) => {
     const prefs = await EmailPreferences.findOne({ userId });
     return prefs;
   } catch (err) {
-    console.error("getEmailPreferencesByUserId error:", err);
+    logger.error("getEmailPreferencesByUserId error", { error: err });
     return null;
   }
 };
@@ -53,7 +53,7 @@ export const unsubscribeByToken = async (token: string) => {
 
     return result ? { success: true, email: result.email } : { success: false };
   } catch (err) {
-    console.error("unsubscribeByToken error:", err);
+    logger.error("unsubscribeByToken error", { error: err });
     return { success: false };
   }
 };
@@ -69,7 +69,7 @@ export const resubscribeByToken = async (token: string) => {
 
     return result ? { success: true, email: result.email } : { success: false };
   } catch (err) {
-    console.error("resubscribeByToken error:", err);
+    logger.error("resubscribeByToken error", { error: err });
     return { success: false };
   }
 };
@@ -92,7 +92,7 @@ export const getSubscribedUsers = async () => {
     const userIds = subscribedPrefs.map((p) => p.userId);
 
     if (!userIds.length) {
-      console.log("No subscribed users found in EmailPreferences");
+      logger.info("No subscribed users found in EmailPreferences");
       return [];
     }
 
@@ -134,7 +134,7 @@ export const getSubscribedUsers = async () => {
       })
       .filter((user) => user !== null);
   } catch (error) {
-    console.error("getSubscribedUsers error:", error);
+    logger.error("getSubscribedUsers error", { error });
     return [];
   }
 };
@@ -155,7 +155,7 @@ export const toggleEmailSubscription = async (
       ? { success: true }
       : { success: false, error: "User not found" };
   } catch (err) {
-    console.error("toggleEmailSubscription error:", err);
+    logger.error("toggleEmailSubscription error", { error: err });
     return { success: false, error: "Failed to update subscription" };
   }
 };

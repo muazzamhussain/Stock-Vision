@@ -1,11 +1,11 @@
-import { auth } from "@/lib/better-auth/auth";
-import { headers } from "next/headers";
+import { Suspense } from "react";
+import { getSessionCached } from "@/lib/auth-cache";
 import { getWatchlistSymbolsByEmail } from "@/lib/actions/watchlist.actions";
 import StockDetailClient from "@/components/StockDetailClient";
+import { ChartSkeleton } from "@/components/skeletons/ChartSkeleton";
 
 export default async function StockDetails({ params }: StockDetailsPageProps) {
-  const { symbol } = await params;
-  const session = await auth?.api.getSession({ headers: await headers() });
+  const [{ symbol }, session] = await Promise.all([params, getSessionCached()]);
 
   const normalizedSymbol = symbol.toUpperCase();
   const watchlistSymbols = session?.user?.email
@@ -14,10 +14,12 @@ export default async function StockDetails({ params }: StockDetailsPageProps) {
   const isInWatchlist = watchlistSymbols.includes(normalizedSymbol);
 
   return (
-    <StockDetailClient
-      symbol={symbol}
-      initialIsInWatchlist={isInWatchlist}
-      sessionUser={session?.user || null}
-    />
+    <Suspense fallback={<ChartSkeleton height={600} showTitle />}>
+      <StockDetailClient
+        symbol={symbol}
+        initialIsInWatchlist={isInWatchlist}
+        sessionUser={session?.user || null}
+      />
+    </Suspense>
   );
 }

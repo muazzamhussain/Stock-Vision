@@ -24,6 +24,8 @@ import {
 import { generateGeminiText } from "@/lib/ai/gemini";
 
 import { SENTIMENT_CACHE_TTL_MS } from "@/lib/constants";
+import { logger } from "@/lib/logger";
+import { evaluateAlert } from "@/lib/alerts/evaluate";
 
 const DEFAULT_WELCOME_INTRO =
   "Thanks for joining Stock Vision. You now have the tools to track markets and make smarter moves.";
@@ -100,7 +102,7 @@ export const sendSignUpEmail = inngest.createFunction(
         });
         return text || DEFAULT_WELCOME_INTRO;
       } catch (err) {
-        console.warn("Welcome intro Gemini fallback used:", err);
+        logger.warn("Welcome intro Gemini fallback used", { error: err });
         return DEFAULT_WELCOME_INTRO;
       }
     });
@@ -160,7 +162,7 @@ export const sendDailyNewsSummary = inngest.createFunction(
 
           perUser.push({ user, articles });
         } catch (e) {
-          console.error("daily-news: error preparing user news", user.email, e);
+          logger.error("daily-news: error preparing user news", { email: user.email, error: e });
           perUser.push({ user, articles: [] });
         }
       }
@@ -203,10 +205,10 @@ export const sendDailyNewsSummary = inngest.createFunction(
               });
               return text || buildFallbackNewsHtml(articles);
             } catch (err) {
-              console.warn(
-                `Gemini news summary failed for ${user.email}, using fallback HTML:`,
-                err,
-              );
+              logger.warn("Gemini news summary failed, using fallback HTML", {
+                email: user.email,
+                error: err,
+              });
               return buildFallbackNewsHtml(articles);
             }
           },
@@ -215,7 +217,7 @@ export const sendDailyNewsSummary = inngest.createFunction(
         runSummaryCache.set(cacheKey, newsContent);
         userNewsSummaries.push({ user, newsContent });
       } catch (e) {
-        console.error("Failed to summarize news for:", user.email, e);
+        logger.error("Failed to summarize news", { email: user.email, error: e });
         userNewsSummaries.push({ user, newsContent: buildFallbackNewsHtml(articles) });
       }
     }
@@ -264,7 +266,12 @@ export const checkPriceAlerts = inngest.createFunction(
     }
 
     const quoteResults = await step.run("fetch-quotes", async () => {
-      const results: Array<{ alert: any; currentPrice: number }> = [];
+      const results: Array<{
+        alert: (typeof alerts)[number];
+        currentPrice: number;
+        percentChange?: number;
+        volume?: number;
+      }> = [];
 
       for (const alert of alerts) {
         try {
@@ -276,10 +283,15 @@ export const checkPriceAlerts = inngest.createFunction(
           const data = await response.json();
 
           if (data.c) {
-            results.push({ alert, currentPrice: data.c });
+            results.push({
+              alert,
+              currentPrice: data.c,
+              percentChange: data.dp,
+              volume: data.v,
+            });
           }
         } catch (e) {
-          console.error(`Failed to fetch quote for ${alert.symbol}:`, e);
+          logger.error("Failed to fetch quote for alert", { symbol: alert.symbol, error: e });
         }
       }
 
@@ -287,13 +299,10 @@ export const checkPriceAlerts = inngest.createFunction(
     });
 
     // Check conditions and send emails
-    const triggeredAlerts = quoteResults.filter(({ alert, currentPrice }) => {
-      if (alert.condition === "above") {
-        return currentPrice >= alert.targetPrice;
-      } else {
-        return currentPrice <= alert.targetPrice;
-      }
-    });
+    const triggeredAlerts = quoteResults.filter(
+      ({ alert, currentPrice, percentChange, volume }) =>
+        evaluateAlert(alert, { currentPrice, percentChange, volume }),
+    );
 
     await step.run("send-alert-emails", async () => {
       for (const { alert, currentPrice } of triggeredAlerts) {
@@ -317,7 +326,7 @@ export const checkPriceAlerts = inngest.createFunction(
           // Mark as triggered regardless of email success
           await markAlertTriggered(alert._id);
         } catch (e) {
-          console.error(`Failed to process alert for ${alert.symbol}:`, e);
+          logger.error("Failed to process alert", { symbol: alert.symbol, error: e });
           // Still mark as triggered to avoid infinite retries
           await markAlertTriggered(alert._id);
         }
@@ -410,7 +419,7 @@ export const analyzeSentiment = inngest.createFunction(
         throw new Error("No text in response");
       }
     } catch (e) {
-      console.error("Failed to parse sentiment response:", e);
+      logger.error("Failed to parse sentiment response", { symbol, error: e });
       // Fallback result
       result = {
         score: 5,

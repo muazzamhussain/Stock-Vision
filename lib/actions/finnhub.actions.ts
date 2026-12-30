@@ -2,7 +2,9 @@
 
 import { getDateRange, validateArticle, formatArticle } from '@/lib/utils';
 import { POPULAR_STOCK_SYMBOLS } from '@/lib/constants';
+import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
+import { logger } from '@/lib/logger';
 
 const FINNHUB_BASE_URL = 'https://finnhub.io/api/v1';
 const NEXT_PUBLIC_FINNHUB_API_KEY = process.env.NEXT_PUBLIC_FINNHUB_API_KEY ?? '';
@@ -46,7 +48,7 @@ export async function getNews(symbols?: string[]): Promise<MarketNewsArticle[]> 
             const articles = await fetchJSON<RawNewsArticle[]>(url, 300);
             perSymbolArticles[sym] = (articles || []).filter(validateArticle);
           } catch (e) {
-            console.error('Error fetching company news for', sym, e);
+            logger.error('Error fetching company news', { symbol: sym, error: e });
             perSymbolArticles[sym] = [];
           }
         })
@@ -93,21 +95,21 @@ export async function getNews(symbols?: string[]): Promise<MarketNewsArticle[]> 
     const formatted = unique.slice(0, maxArticles).map((a, idx) => formatArticle(a, false, undefined, idx));
     return formatted;
   } catch (err) {
-    console.error('getNews error:', err);
+    logger.error('getNews error', { error: err });
     throw new Error('Failed to fetch news');
   }
 }
 
-export const searchStocks = cache(async (query?: string): Promise<StockWithWatchlistStatus[]> => {
+const searchStocksCached = unstable_cache(
+  async (query: string): Promise<StockWithWatchlistStatus[]> => {
   try {
     const token = process.env.FINNHUB_API_KEY ?? NEXT_PUBLIC_FINNHUB_API_KEY;
     if (!token) {
-      // If no token, log and return empty to avoid throwing per requirements
-      console.error('Error in stock search:', new Error('FINNHUB API key is not configured'));
+      logger.error('FINNHUB API key is not configured', { route: 'searchStocks' });
       return [];
     }
 
-    const trimmed = typeof query === 'string' ? query.trim() : '';
+    const trimmed = query.trim();
 
     let results: FinnhubSearchResult[] = [];
 
@@ -122,7 +124,7 @@ export const searchStocks = cache(async (query?: string): Promise<StockWithWatch
             const profile = await fetchJSON<any>(url, 3600);
             return { sym, profile } as { sym: string; profile: any };
           } catch (e) {
-            console.error('Error fetching profile2 for', sym, e);
+            logger.error('Error fetching profile2', { symbol: sym, error: e });
             return { sym, profile: null } as { sym: string; profile: any };
           }
         })
@@ -140,10 +142,7 @@ export const searchStocks = cache(async (query?: string): Promise<StockWithWatch
             displaySymbol: symbol,
             type: 'Common Stock',
           };
-          // We don't include exchange in FinnhubSearchResult type, so carry via mapping later using profile
-          // To keep pipeline simple, attach exchange via closure map stage
-          // We'll reconstruct exchange when mapping to final type
-          (r as any).__exchange = exchange; // internal only
+          (r as any).__exchange = exchange;
           return r;
         })
         .filter((x): x is FinnhubSearchResult => Boolean(x));
@@ -174,9 +173,16 @@ export const searchStocks = cache(async (query?: string): Promise<StockWithWatch
 
     return mapped;
   } catch (err) {
-    console.error('Error in stock search:', err);
+    logger.error('Error in stock search', { error: err });
     return [];
   }
+},
+  ['search-stocks'],
+  { revalidate: 300 }
+);
+
+export const searchStocks = cache(async (query?: string): Promise<StockWithWatchlistStatus[]> => {
+  return searchStocksCached(typeof query === 'string' ? query.trim().toLowerCase() : '');
 });
 
 export const getStockMetrics = async (symbol: string) => {
@@ -211,7 +217,7 @@ export const getStockMetrics = async (symbol: string) => {
       volume: quote?.v || 0,
     };
   } catch (err) {
-    console.error(`Error fetching metrics for ${symbol}:`, err);
+    logger.error('Error fetching stock metrics', { symbol, error: err });
     return null;
   }
 };
@@ -249,7 +255,7 @@ export const getHistoricalPrices = async (symbol: string, days: number = 30) => 
     
     return [];
   } catch (err) {
-    console.error(`Error fetching historical prices for ${symbol}:`, err);
+    logger.error('Error fetching historical prices', { symbol, error: err });
     return [];
   }
 };
@@ -299,7 +305,7 @@ export const getEarningsCalendar = async (symbols: string[], from: string, to: s
     
     return [];
   } catch (err) {
-    console.error('Error fetching earnings calendar:', err);
+    logger.error('Error fetching earnings calendar', { error: err });
     return [];
   }
 };
@@ -316,7 +322,7 @@ export const getIPOCalendar = async (from: string, to: string) => {
 
     return data || [];
   } catch (err) {
-    console.error('Error fetching IPO calendar:', err);
+    logger.error('Error fetching IPO calendar', { error: err });
     return [];
   }
 };
@@ -334,11 +340,11 @@ export const getEconomicCalendar = async () => {
     return data || [];
   } catch (err: any) {
     if (err.message?.includes("403")) {
-      console.warn("Economic calendar isn't available on your Finnhub plan.");
+      logger.warn("Economic calendar isn't available on your Finnhub plan.");
       return [];
     }
 
-    console.error(err);
+    logger.error('Error fetching economic calendar', { error: err });
     return [];
   } 
 };

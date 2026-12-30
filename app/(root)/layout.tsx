@@ -1,30 +1,27 @@
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import {auth} from "@/lib/better-auth/auth";
-import {headers} from "next/headers";
-import {redirect} from "next/navigation";
+import { getSessionCached } from "@/lib/auth-cache";
+import { redirect } from "next/navigation";
 
-const Layout = async ({ children }: { children : React.ReactNode }) => {
-    const session = await auth?.api.getSession({ headers: await headers() });
+const Layout = async ({ children }: { children: React.ReactNode }) => {
+  const session = await getSessionCached();
 
-    if(!session?.user) redirect('/sign-in');
+  if (!session?.user) redirect("/sign-in");
 
-    const user = {
-        id: session.user.id,
-        name: session.user.name,
-        email: session.user.email,
-    }
+  const user = {
+    id: session.user.id,
+    name: session.user.name,
+    email: session.user.email,
+  };
 
-    return (
-        <main className="min-h-screen text-gray-400 flex flex-col">
-            <Header user={user} />
+  return (
+    <main className="min-h-screen bg-background text-foreground flex flex-col">
+      <Header user={user} />
 
-            <div className="container py-10 flex-1">
-                {children}
-            </div>
+      <div className="container py-10 flex-1">{children}</div>
 
-            <Footer />
-        </main>
-    )
-}
-export default Layout
+      <Footer />
+    </main>
+  );
+};
+export default Layout;
