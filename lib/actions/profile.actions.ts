@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import mongoose from "mongoose";
 import { getSessionCached } from "@/lib/auth-cache";
-import { auth } from "@/lib/better-auth/auth";
+import { getAuth } from "@/lib/better-auth/auth";
 import { connectToDatabase } from "@/database/mongoose";
 import { Watchlist } from "@/database/models/watchlist.model";
 import PriceAlertModel from "@/database/models/priceAlert.model";
@@ -125,6 +125,7 @@ export async function changeUserPassword(
   }
 
   try {
+    const auth = await getAuth();
     await auth?.api.changePassword({
       body: {
         currentPassword,
@@ -210,6 +211,7 @@ export async function deactivateMyAccount(reason?: string) {
     });
 
     try {
+      const auth = await getAuth();
       await auth?.api.signOut({ headers: await headers() });
     } catch {
       // Session already deleted from DB above

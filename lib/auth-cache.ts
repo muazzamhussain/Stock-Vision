@@ -1,7 +1,9 @@
 import { cache } from "react";
 import { headers } from "next/headers";
-import { auth } from "@/lib/better-auth/auth";
+import { getAuth } from "@/lib/better-auth/auth";
 
 export const getSessionCached = cache(async () => {
-  return auth?.api.getSession({ headers: await headers() });
+  const hdrs = await headers();
+  const auth = await getAuth();
+  return auth?.api.getSession({ headers: hdrs });
 });

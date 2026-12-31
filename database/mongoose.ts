@@ -1,5 +1,4 @@
 import mongoose from "mongoose";
-import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
 declare global {
@@ -16,7 +15,7 @@ if (!cached) {
 }
 
 export const connectToDatabase = async () => {
-  const mongoUri = env.MONGODB_URI || process.env.MONGODB_URI;
+  const mongoUri = process.env.MONGODB_URI;
   if (!mongoUri) {
     throw new Error("MONGODB_URI must be set within .env");
   }

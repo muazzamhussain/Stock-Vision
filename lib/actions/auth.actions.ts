@@ -1,6 +1,6 @@
 "use server";
 
-import { auth } from "@/lib/better-auth/auth";
+import { getAuth } from "@/lib/better-auth/auth";
 import { inngest } from "@/lib/inngest/client";
 import { headers } from "next/headers";
 import { getClientIp, rateLimit } from "@/lib/rate-limit";
@@ -50,6 +50,7 @@ export const signUpWithEmail = async ({
       };
     }
 
+    const auth = await getAuth();
     const response = await auth?.api.signUpEmail({
       body: { email: normalizedEmail, password, name: fullName },
     });
@@ -140,6 +141,7 @@ export const signInWithEmail = async ({ email, password }: SignInFormData) => {
       }
     }
 
+    const auth = await getAuth();
     const response = await auth?.api.signInEmail({
       body: { email: normalizedEmail, password },
     });
@@ -179,6 +181,7 @@ export const signInWithEmail = async ({ email, password }: SignInFormData) => {
 
 export const signOut = async () => {
   try {
+    const auth = await getAuth();
     await auth?.api.signOut({ headers: await headers() });
   } catch (e) {
     logger.error("Sign out failed", { route: "signOut", error: e });
@@ -204,6 +207,7 @@ export const sendForgotPassword = async (email: string) => {
   }
 
   try {
+    const auth = await getAuth();
     await auth?.api.requestPasswordReset({
       body: {
         email,
@@ -223,6 +227,7 @@ export const sendForgotPassword = async (email: string) => {
 
 export const resetPassword = async (token: string, newPassword: string) => {
   try {
+    const auth = await getAuth();
     await auth?.api.resetPassword({ body: { token, newPassword } });
     return { success: true };
   } catch (error) {

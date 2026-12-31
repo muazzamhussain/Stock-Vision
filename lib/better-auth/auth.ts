@@ -3,7 +3,6 @@ import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { connectToDatabase } from "@/database/mongoose";
 import { nextCookies } from "better-auth/next-js";
 import { sendResetPasswordEmail } from "../nodemailer";
-import { env } from "@/lib/env";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let authInstance: any = null;
@@ -18,8 +17,8 @@ export const getAuth = async () => {
 
   authInstance = betterAuth({
     database: mongodbAdapter(db as never),
-    secret: env.BETTER_AUTH_SECRET || process.env.BETTER_AUTH_SECRET,
-    baseURL: env.BETTER_AUTH_URL || process.env.BETTER_AUTH_URL,
+    secret: process.env.BETTER_AUTH_SECRET,
+    baseURL: process.env.BETTER_AUTH_URL,
     rateLimit: {
       enabled: true,
       window: 60,
@@ -48,5 +47,3 @@ export const getAuth = async () => {
 
   return authInstance;
 };
-
-export const auth = await getAuth();
