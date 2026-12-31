@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CalendarDays, Landmark, Rocket } from "lucide-react";
+import { CalendarDays, Rocket } from "lucide-react";
 
 export interface EarningsEntry {
   symbol: string;
