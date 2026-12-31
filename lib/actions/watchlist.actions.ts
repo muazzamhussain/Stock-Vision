@@ -3,6 +3,7 @@
 import { connectToDatabase } from '@/database/mongoose';
 import { Watchlist } from '@/database/models/watchlist.model';
 import { getSessionCached } from '@/lib/auth-cache';
+import { revalidatePath } from 'next/cache';
 import { logger } from '@/lib/logger';
 
 async function getCurrentUser() {
@@ -68,6 +69,7 @@ export async function addToWatchlist(symbol: string, company?: string) {
       { upsert: true }
     );
 
+    revalidatePath('/watchlist');
     return { success: true, symbol: normalizedSymbol, added: true };
   } catch (err) {
     logger.error('addToWatchlist error', { symbol: normalizedSymbol, error: err });
@@ -93,6 +95,7 @@ export async function removeFromWatchlist(symbol: string) {
     }
 
     await Watchlist.deleteOne({ userId, symbol: normalizedSymbol });
+    revalidatePath('/watchlist');
     return { success: true, symbol: normalizedSymbol, added: false };
   } catch (err) {
     logger.error('removeFromWatchlist error', { symbol: normalizedSymbol, error: err });

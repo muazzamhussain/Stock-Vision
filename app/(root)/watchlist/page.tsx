@@ -1,10 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Bell, Compass, TrendingUp } from "lucide-react";
+import { ArrowUpRight, Bell, TrendingUp } from "lucide-react";
 import { getSessionCached } from "@/lib/auth-cache";
 import { getWatchlistSymbolsByEmail } from "@/lib/actions/watchlist.actions";
 import TradingViewWatchlistWidget from "@/components/TradingViewWatchlistWidget";
 import AddAlertButton from "@/components/AddAlertButton";
+import { AddWatchlistStockDialog } from "@/components/AddWatchlistStockDialog";
+import { RemoveWatchlistButton } from "@/components/RemoveWatchlistButton";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { CardSkeleton } from "@/components/skeletons/CardSkeleton";
 
@@ -42,13 +44,7 @@ const WatchlistPage = async () => {
           </p>
         </div>
         <div className="flex items-center gap-2.5">
-          <Link
-            href="/screener"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted"
-          >
-            <Compass className="h-4 w-4 text-muted-foreground" />
-            Add Stocks
-          </Link>
+          <AddWatchlistStockDialog existingSymbols={symbols} />
           <Link
             href="/alerts"
             className="inline-flex items-center gap-1.5 rounded-lg border border-yellow-600/30 dark:border-yellow-500/30 bg-yellow-500/10 px-4 py-2 text-sm font-medium text-yellow-700 dark:text-yellow-400 transition hover:bg-yellow-500/20"
@@ -69,17 +65,15 @@ const WatchlistPage = async () => {
               No stocks saved yet
             </p>
             <p className="text-sm text-muted-foreground max-w-md mx-auto">
-              Browse the screener or search a ticker to start building your
-              watchlist.
+              Search and add your first ticker to start building your watchlist.
             </p>
           </div>
           <div className="pt-1">
-            <Link
-              href="/screener"
-              className="inline-flex items-center justify-center rounded-lg bg-yellow-500 px-5 py-2.5 text-sm font-semibold text-gray-950 transition hover:bg-yellow-400"
-            >
-              Explore Screener
-            </Link>
+            <AddWatchlistStockDialog
+              existingSymbols={symbols}
+              variant="default"
+              label="Add First Stock"
+            />
           </div>
         </div>
       ) : (
@@ -109,14 +103,14 @@ const WatchlistPage = async () => {
             </div>
           </section>
 
-          {/* Tracked Symbols & Quick Alerts Card */}
+          {/* Tracked Symbols & Quick Actions Card */}
           <section className="lg:col-span-5 xl:col-span-4 rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
             <div className="border-b border-border px-5 py-4">
               <h2 className="text-base font-semibold text-foreground">
-                Quick Alerts
+                Quick Actions
               </h2>
               <p className="text-xs text-muted-foreground">
-                Jump to details or set a target price alert
+                Set an alert or remove stocks from your watchlist
               </p>
             </div>
             <ul className="divide-y divide-border">
@@ -142,8 +136,9 @@ const WatchlistPage = async () => {
                       </p>
                     </div>
                   </Link>
-                  <div className="shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <AddAlertButton symbol={symbol} company={symbol} />
+                    <RemoveWatchlistButton symbol={symbol} />
                   </div>
                 </li>
               ))}
