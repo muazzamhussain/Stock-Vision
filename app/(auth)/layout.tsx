@@ -37,33 +37,14 @@ const Layout = async ({ children }: { children: React.ReactNode }) => {
       <section className="w-full bg-card border-t border-border px-5 sm:px-8 py-6 lg:w-[55%] lg:h-screen lg:border-t-0 lg:border-l lg:py-12 lg:px-18 flex flex-col justify-start">
         <div className="mx-auto w-full max-w-md lg:max-w-none z-10 relative lg:mt-4 lg:mb-16">
           <div className="rounded-xl border border-border bg-muted/40 p-4 sm:p-5 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0">
-            <blockquote className="text-sm sm:text-base lg:text-xl font-medium text-foreground mb-3 lg:mb-8 leading-relaxed">
-              &ldquo;Stock Vision turned my watchlist into a winning list. The
-              alerts are spot-on, and I feel more confident making moves in the
-              market.&rdquo;
-            </blockquote>
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <cite className="text-sm lg:text-lg font-bold text-foreground not-italic">
-                  - Ethan R.
-                </cite>
-                <p className="text-xs lg:text-sm text-muted-foreground">
-                  Retail Investor
-                </p>
-              </div>
-              <div className="flex items-center gap-0.5 shrink-0">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <Image
-                    src="/assets/icons/star.svg"
-                    alt="Star"
-                    key={star}
-                    width={20}
-                    height={20}
-                    className="w-4 h-4 lg:w-5 lg:h-5"
-                  />
-                ))}
-              </div>
-            </div>
+            <h2 className="text-sm sm:text-base lg:text-xl font-medium text-foreground mb-3 lg:mb-6 leading-relaxed">
+              Keep track of the stocks that matter to you
+            </h2>
+            <ul className="list-disc pl-5 space-y-2 text-xs sm:text-sm lg:text-base text-muted-foreground">
+              <li>Build a watchlist of selected stocks</li>
+              <li>Set price alerts for your chosen levels</li>
+              <li>Record and review your portfolio holdings</li>
+            </ul>
           </div>
         </div>
 
